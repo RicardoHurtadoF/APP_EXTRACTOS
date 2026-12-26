@@ -161,7 +161,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 <section>
 <h2>Subir extractos</h2>
 <div class="r">
-<select id="banco" aria-label="Banco"><option>Navy Federal</option><option>Terrabank</option><option>Davivienda</option><option>Bancolombia</option></select>
+<select id="banco" aria-label="Banco"><option>Navy Federal</option><option>Terrabank</option><option>Davivienda</option><option>Bancolombia</option><option>Nu</option></select>
 <input id="clave" type="password" placeholder="Clave del PDF (si tiene)">
 </div>
 <div class="r"><input id="files" type="file" multiple accept=".pdf,.xlsx,.xls,.csv,.jpg,.jpeg,.png,.webp"></div>
@@ -248,10 +248,15 @@ function fecha(v){
  if(+mo>12||+d>31)return null;
  return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
-const AUTO=[[/fpl|enel/i,'Luz','Pago Luz'],[/loan payment/i,'Préstamo','Pago préstamo'],[/homeowne|\bhoa\b/i,'HOA','Pago HOA'],[/cycle|service cha/i,'Cargos del banco','Cargo de servicio']];
-const auto=m=>m.valor<0?AUTO.find(a=>a[0].test(m.desc)):null;
-const obs=m=>{if(m.obs!=null)return m.obs;const r=reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]:m.valor>0?'Depósito':''};
-const clas=m=>{const r=reglas.find(r=>norm(m.desc).includes(norm(r.k)));return{...m,cat:r?r.c:auto(m)?auto(m)[1]:'Sin categoría',prop:r&&r.p?r.p:'Sin propiedad'}};
+const AUTO=[[/fpl|\benel\b/i,'Luz','Pago Luz'],[/loan payment/i,'Préstamo','Pago préstamo'],[/homeowne|\bhoa\b/i,'HOA','Pago HOA'],[/cycle|service cha/i,'Cargos del banco','Cargo de servicio'],
+ [/\bcdt\b|fondo de inversi/i,'Traslado','Inversión'],[/uber ?eats|rappi|didi ?food/i,'Domicilios'],[/uber|didi|cabify|indrive|transmilenio/i,'Transporte'],
+ [/oxxo|novaventa|wingstop|subway|mc ?donald|crepes|kimiko|starbucks|juan valdez|restaurante|burger|kfc|domino|tostao/i,'Comida'],
+ [/exito|carulla|jumbo|olimpica|tiendas d1|\bara\b|makro/i,'Mercado'],[/farmatodo|drogueria|cruz verde|farmacia/i,'Farmacia'],
+ [/pago a (claro|movistar|tigo|wom|etb)/i,'Celular e internet'],[/anthropic|claude|openai|google \*|netflix|spotify|disney|apple\.com|youtube/i,'Suscripciones'],
+ [/temu|eneba|amazon|mercado ?libre|shein|steam/i,'Compras en línea'],[/barber|peluquer/i,'Cuidado personal'],[/univ/i,'Universidad'],[/^enviaste a/i,'Envíos a personas'],[/4x1000|costos por retiro/i,'Cargos del banco']];
+const auto=m=>m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b/i.test(m.desc)?['','Traslado','Retiro de CDT']:null;
+const obs=m=>{if(m.obs!=null)return m.obs;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^rendimiento/i.test(m.desc)?'Rendimientos':'Depósito'):''};
+const clas=m=>{const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k)));return{...m,cat:r?r.c:auto(m)?auto(m)[1]:'Sin categoría',prop:r&&r.p?r.p:'Sin propiedad'}};
 
 function deFilas(rows,banco){
  const h=rows.findIndex(r=>r.some(c=>/fecha|date/i.test(c))&&r.some(c=>/valor|monto|amount|d[eé]bit|cargo|withdrawal/i.test(c)));
@@ -305,19 +310,48 @@ function deTexto(txt,banco,out){
  const val=num(n.length>1?n[n.length-2][0]:n[0][0]);
  if(val)out.push({...(n.length>1?{bal:num(n[n.length-1][0])}:{}),fecha:fecha(f[1].replace(' ','/')),desc:resto.slice(0,n[0].index).trim(),valor:val,banco});
 }
+function deNu(lineas,banco){
+ const M=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],out=[],v={};
+ const plano=s=>norm(s).replace(/\s+/g,' ');
+ for(const t of lineas){
+  const d=t.match(/^(\d\d?) ([a-z]{3})[a-z]*\.? (.+?) ([+-]) ?\$ ?([\d.]+,\d\d)$/i),mi=d?M.indexOf(d[2].toLowerCase())+1:0;
+  if(mi){out.push({fecha:`${mi>FIN.m?FIN.a-1:FIN.a}-${String(mi).padStart(2,'0')}-${d[1].padStart(2,'0')}`,desc:d[3].replace(/^Compra en (.+) con tarjeta d[eé]bito$/i,'$1'),valor:(d[4]==='-'?-1:1)*num(d[5]),banco});continue}
+  const x=plano(t).match(/^(tu dinero al inicio|tu dinero al? final|rendimiento total|impuesto del 4x1000|costos por retiro).*?\$ ?([\d.]+,\d\d)$/);
+  if(x&&v[x[1].slice(0,14)]==null)v[x[1].slice(0,14)]=num(x[2]);
+ }
+ if(!out.length)return out;
+ // una compra devuelta no es gasto y su reembolso no es ingreso
+ out.forEach((r,i)=>{if(r.valor<=0||!/^reembolso/i.test(r.desc))return;
+  const c=out.map((m,j)=>[m,j]).filter(([m])=>!m.reem&&m.valor===-r.valor&&m.fecha<=r.fecha&&!/^enviaste|^pago/i.test(m.desc)).sort((a,b)=>Math.abs(a[1]-i)-Math.abs(b[1]-i))[0];
+  if(c){c[0].reem=true;r.reem=true}});
+ const cierre=`${FIN.a}-${String(FIN.m).padStart(2,'0')}-${new Date(FIN.a,FIN.m,0).getDate()}`,mas=(desc,valor)=>valor&&out.push({fecha:cierre,desc,valor,banco});
+ const ini=v['tu dinero al i'],fin=v['tu dinero al f']??v['tu dinero a fi'],falta=()=>Math.round((fin-ini-out.reduce((s,m)=>s+m.valor,0))*100)/100;
+ mas('Rendimientos del mes',v['rendimiento to']);
+ const cargos=(v['impuesto del 4']||0)+(v['costos por ret']||0);
+ if(cargos&&Math.abs(falta()+cargos)<.01){mas('Impuesto 4x1000',-v['impuesto del 4']);mas('Costos por retiro',-v['costos por ret'])}
+ if(ini!=null&&fin!=null){
+  out.forEach(m=>m.saldo=fin);
+  out.aviso=Math.abs(falta())<.01?', cuadra con el extracto':', no cuadra con el extracto por '+plata(falta(),'COP')+', revísalo';
+ }
+ return out;
+}
 async function dePdf(buf,banco){
  const pdf=await pdfjsLib.getDocument({data:buf,password:$('clave').value,isEvalSupported:false}).promise,out=[],escaneadas=[];
  let todo='';for(let p=1;p<=pdf.numPages;p++)todo+=(await (await pdf.getPage(p)).getTextContent()).items.map(i=>i.str).join(' ')+' ';
  detectar(todo);
+ const nu=/Nu Colombia|Nu Financiera/.test(todo);
+ if(nu&&banco!=='Nu')throw Error('es un extracto de Nu, elige Nu en la lista de bancos');
+ const filasNu=[];
  for(let p=1;p<=pdf.numPages;p++){
   const lines={};
   const items=(await (await pdf.getPage(p)).getTextContent()).items;if(!items.length)escaneadas.push(p);
   for(const i of items){const y=Math.round(i.transform[5]/3);(lines[y]??=[]).push(i)}
   for(const y of Object.keys(lines).sort((a,b)=>b-a)){
    const txt=lines[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
-   deTexto(txt,banco,out);
+   if(nu)filasNu.push(txt);else deTexto(txt,banco,out);
   }
  }
+ if(nu)return deNu(filasNu,banco);
  if(!out.length&&escaneadas.length)return leerImagenes(pdf,escaneadas,banco);
  return out;
 }
@@ -335,7 +369,7 @@ $('files').onchange=async e=>{
    const per=Object.keys(cuantos).sort((a,b)=>cuantos[b]-cuantos[a])[0];
    if(per&&movs.some(m=>m.banco===banco&&(m.per||m.fecha.slice(0,7))===per)){msg.push(file.name+': no se agregó, ya hay un extracto de '+banco+' de '+nombreMes(per));continue}
    movs.push(...n.map(m=>({...m,per,mon:US?'USD':'COP'})));
-   msg.push(file.name+': '+(n.length?n.length+' movimientos':'no encontré movimientos, prueba con el Excel o CSV del banco'));
+   msg.push(file.name+': '+(n.length?n.length+' movimientos'+(n.aviso||''):'no encontré movimientos, prueba con el Excel o CSV del banco'));
   }catch(err){msg.push(file.name+': '+(err.name==='PasswordException'?'revisa la clave del PDF':'no se pudo leer, '+err.message))}
  }
  e.target.value='';pinta();$('estado').textContent=msg.join(' · ');
@@ -361,18 +395,18 @@ $('borrar').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Toca otra 
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const SIN={luz:['luz','enel','fpl','electric','energia'],mortgage:['mortgage','hipoteca','prestamo','loan payment'],hoa:['hoa','homeowne','administracion'],agua:['agua','water','acueducto'],gas:['gas','vanti'],internet:['internet','etb','comcast','xfinity']};
 const palabra=(t,w)=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])').test(t);
-const VACIAS='cuanto cuanta gasto gastos gastado gastaron pago pagos pagado total por ciento porcentaje de del la el los las en y se es eso mes ano fue que con para propiedad casa apto dime cual ahorro'.split(' ');
+const VACIAS='cuanto cuanta gaste pague llevo mis gasto gastos gastado gastaron pago pagos pagado total por ciento porcentaje de del la el los las en y se es eso mes ano fue que con para propiedad casa apto dime cual ahorro'.split(' ');
 $('ask').onclick=()=>{
  let q=norm($('q').value);
  const pm=q.match(/(\d+(?:[.,]\d+)?)\s*(%|por ciento)/),pct=pm?+pm[1].replace(',','.'):0;
  if(pm)q=q.replace(pm[0],' ');
  const anio=(q.match(/20\d\d/)||[])[0],mi=MES.findIndex(m=>palabra(q,m));
- const todo=movs.map(clas).filter(m=>(!anio||m.fecha.startsWith(anio))&&(mi<0||+m.fecha.slice(5,7)===mi+1));
+ const todo=movs.map(clas).filter(m=>!m.reem&&(!anio||m.fecha.startsWith(anio))&&(mi<0||+m.fecha.slice(5,7)===mi+1));
  const prop=[...new Set(reglas.map(r=>r.p).filter(Boolean))].find(p=>q.includes(norm(p)));
  let r=prop?q.replace(norm(prop),' '):q;
  const temas=[];
  const toma=(n,ws)=>{if(ws.some(w=>palabra(r,w))){temas.push([n,m=>norm(m.cat)===norm(n)||ws.some(w=>palabra(norm(m.desc),w))]);ws.forEach(w=>r=r.replace(w,' '))}};
- [...new Set(reglas.map(x=>x.c))].forEach(c=>toma(c,SIN[norm(c)]||[norm(c)]));
+ [...new Set([...reglas.map(x=>x.c),...AUTO.map(a=>a[1])])].filter(c=>c!=='Traslado').forEach(c=>toma(c,SIN[norm(c)]||[norm(c)]));
  Object.entries(SIN).forEach(([n,ws])=>{if(!temas.some(t=>norm(t[0])===n))toma(n,ws)});
  (r.match(/[a-z]{3,}/g)||[]).filter(w=>!VACIAS.includes(w)&&!MES.includes(w)).forEach(w=>toma(w,[w]));
  if(!temas.length)temas.push(['todos los gastos',m=>m.cat!=='Traslado']);
