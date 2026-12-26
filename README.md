@@ -11,7 +11,7 @@ En GitHub pulsa **Code**, luego **Download ZIP**, descomprime y abre `App-lector
 | Terrabank y Navy Federal | Dólares (US$) |
 | Davivienda, Bancolombia y Nu | Pesos ($) |
 
-Acepta PDF, Excel, CSV y fotos (JPG, PNG, WEBP). La lectura de PDF se ha probado con extractos de Terrabank, Navy Federal, Davivienda y la cuenta de ahorros de Nu. De las tarjetas de crédito solo se leen las de Davivienda. Los demás bancos y las fotos faltan por probar, así que compara siempre con el original.
+Acepta PDF, Excel, CSV y fotos (JPG, PNG, WEBP). La lectura de PDF se ha probado con extractos de Terrabank, Navy Federal, Davivienda y la cuenta de ahorros de Nu. De las tarjetas de crédito solo se leen las de Davivienda y Bancolombia. La cuenta de ahorros de Bancolombia todavía falta por probar. Los demás bancos y las fotos faltan por probar, así que compara siempre con el original.
 
 ## Cargar extractos
 En **Inicio** elige el banco, escribe la clave si el PDF tiene una y selecciona los archivos. Puedes marcar varios a la vez con Ctrl (Cmd en Mac), siempre que sean del mismo banco. El año se toma del extracto.
@@ -34,6 +34,9 @@ Lee la cuenta corriente y la de ahorros, aunque vengan en el mismo PDF, y revisa
 También lee la tarjeta de crédito. Cada compra cuenta como gasto en su fecha y el saldo sale negativo, porque es lo que se debe. Si la compra fue en dólares, muestra a cuánto cobraron el dólar.
 
 Si cargas la cuenta y la tarjeta del mismo periodo, el pago de la tarjeta cuenta como traslado para no sumar dos veces. Si solo cargas la cuenta, el pago queda como un solo gasto en la categoría Tarjeta de crédito.
+
+### Bancolombia
+Lee la tarjeta de crédito igual que la de Davivienda. Cada compra cuenta como gasto, el pago cuenta como traslado y el saldo negativo es lo que se debe.
 
 ## Las pantallas
 El menú está abajo.

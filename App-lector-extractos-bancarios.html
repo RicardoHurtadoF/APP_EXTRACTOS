@@ -259,11 +259,11 @@ function fecha(v){
  return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
 const AUTO=[[/fpl|\benel\b/i,'Luz','Pago Luz'],[/loan payment/i,'Préstamo','Pago préstamo'],[/homeowne|\bhoa\b/i,'HOA','Pago HOA'],[/cycle|service cha/i,'Cargos del banco','Cargo de servicio'],
- [/\bcdt\b|fondo de inversi|titulos? de inversi/i,'Traslado','Inversión'],[/pago tarj|tarjeta de credito/i,'Tarjeta de crédito','Pago tarjeta de crédito'],[/retiro en cajero|retiro cajero/i,'Retiros en efectivo'],[/hacienda/i,'Impuestos y trámites'],[/comercio llave|llave de comercio/i,'Pagos a comercios por llave'],[/transferencia a llave|transferencia enviada|transferencia de fondos/i,'Envíos a personas'],[/animal|mascota|veterinari/i,'Mascotas'],[/\beds\b|terpel|texaco|primax|gasolin|parquea|\bpark(ing)?\b|hub movilidad/i,'Gasolina y parqueadero'],[/uber ?eats|rappi|didi ?food/i,'Domicilios'],[/uber|didi|cabify|indrive|transmilenio/i,'Transporte'],
+ [/\bcdt\b|fondo de inversi|titulos? de inversi/i,'Traslado','Inversión'],[/pago (tarj|autom? ?tc|tc\b|visa|master)|tarjeta de credito/i,'Tarjeta de crédito','Pago tarjeta de crédito'],[/retiro en cajero|retiro cajero/i,'Retiros en efectivo'],[/hacienda/i,'Impuestos y trámites'],[/comercio llave|llave de comercio/i,'Pagos a comercios por llave'],[/transferencia a llave|transferencia enviada|transferencia de fondos/i,'Envíos a personas'],[/animal|mascota|veterinari/i,'Mascotas'],[/\beds\b|terpel|texaco|primax|gasolin|parquea|\bpark(ing)?\b|hub movilidad/i,'Gasolina y parqueadero'],[/uber ?eats|rappi|didi ?food/i,'Domicilios'],[/uber|didi|cabify|indrive|transmilenio/i,'Transporte'],
  [/oxxo|novaventa|wingstop|subway|mc ?donald|crepes|kimiko|starbucks|juan valdez|restaurante|burger|kfc|domino|tostao|pan pa ya|bakery|\bmasa\b|frisby|corral|\bcafe\b/i,'Comida'],[/homecenter|dollarcity|\bikea\b/i,'Hogar'],[/panamericana lib/i,'Papelería y libros'],[/multiplex|cine|procinal/i,'Entretenimiento'],[/\bclu[bp]\b/i,'Clubes'],
  [/exito|carulla|jumbo|olimpica|tiendas d1|\bara\b|jeronimo martins|makro|carnes|fruver|pricesmart/i,'Mercado'],[/farmatodo|drogueria|cruz verde|farmacia/i,'Farmacia'],
  [/pago a (claro|movistar|tigo|wom|etb)|comunicacion celular/i,'Celular e internet'],[/anthropic|claude|openai|chatpdf|google \*|netflix|spotify|disney|apple\.com|youtube/i,'Suscripciones'],
- [/temu|eneba|amazon|mercado ?libre|shein|steam/i,'Compras en línea'],[/barber|peluquer/i,'Cuidado personal'],[/univ/i,'Universidad'],[/^enviaste a/i,'Envíos a personas'],[/4x1000|costos por retiro|gravamen|cuota (de )?manejo|cuota de seguro|^interes (corr|mora)/i,'Cargos del banco']];
+ [/temu|eneba|amazon|mercado ?libre|shein|steam/i,'Compras en línea'],[/barber|peluquer/i,'Cuidado personal'],[/univ/i,'Universidad'],[/^enviaste a/i,'Envíos a personas'],[/4x1000|costos por retiro|gravamen|cuota (de )?manejo|cuota de seguro|^interes(es)? (corr|mora|de mora)/i,'Cargos del banco']];
 const auto=m=>m.tras||/^transfer (to|from) (shares|savings|checking|mmsa|money market)/i.test(m.desc)?['','Traslado',typeof m.tras==='string'?m.tras:'Traslado entre cuentas']:pagoCargado(m)?['','Traslado','Pago tarjeta de crédito']:m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b|titulos? de inversi/i.test(m.desc)?['','Traslado','Retiro de inversión']:null;
 const obs=m=>{if(m.obs!=null)return m.obs;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^(rendimiento|dividend)/i.test(m.desc)?'Rendimientos':'Depósito'):''};
 const clas=m=>{const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k)));return{...m,cat:r?r.c:auto(m)?auto(m)[1]:'Sin categoría',prop:r&&r.p?r.p:'Sin propiedad'}};
@@ -432,8 +432,36 @@ function deTarjeta(lineas){
  out.aviso=` de ${con.length===1?'la tarjeta '+con[0].num:con.length+' tarjetas'}`+(mal.length?', no cuadra '+mal.join(' y ')+', revísalo':', cuadra con el extracto');
  return out;
 }
+function deTarjetaBancolombia(lineas){
+ const M=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],out=[],tarjetas=[],mal=[];
+ let c=null,ult='',per='',desde='';
+ for(const t of lineas){
+  let x=t.match(/^Tarjeta: \*+(\d{4})/);if(x)ult=x[1];
+  x=t.match(/(?:^Moneda|ESTADO DE CUENTA EN): ([A-ZÓ]+)/i);
+  if(x){const mon=/peso/i.test(x[1])?'COP':'USD';c=tarjetas.find(k=>k.num===ult&&k.mon===mon);if(!c){c={num:ult,mon,movs:[],r:{}};tarjetas.push(c)}}
+  x=t.match(/(\d\d?) ([a-z]{3})\.?(?: (20\d\d))? - (\d\d?) ([a-z]{3})\.? (20\d\d)/i);
+  if(x&&!per){const i=M.indexOf(x[2].toLowerCase())+1,j=M.indexOf(x[5].toLowerCase())+1,p=n=>String(n).padStart(2,'0');if(i&&j){per=x[6]+'-'+p(j);desde=`${x[3]||(i>j?x[6]-1:x[6])}-${p(i)}-${p(x[1])}`}}
+  if(!c)continue;
+  for(const k of ['Saldo anterior','Compras del mes','Intereses de mora','Intereses corrientes','Avances','Otros cargos','Pagos / abonos','Saldo a favor']){x=t.match(new RegExp('(?:\\+|\\(-\\)) '+k+' \\$ ?(-?[\\d.]+,\\d\\d)'));if(x&&c.r[k]==null)c.r[k]=num(x[1])}
+  x=t.match(/^(?:\S+ )?(\d\d)\/(\d\d)\/(20\d\d) (.+?) \$ ?(-?[\d.]+,\d\d)/);
+  if(x){const f=`${x[3]}-${x[2]}-${x[1]}`,v=-num(x[5]);if(f>=desde&&v)c.movs.push({fecha:f,desc:x[4],valor:v,...(v>0&&/abono|pago/i.test(x[4])?{tras:'Pago tarjeta de crédito'}:{})})}
+ }
+ const con=tarjetas.filter(k=>k.movs.length);
+ if(!con.length)throw Error('es una tarjeta de crédito sin movimientos en este periodo, no hay nada que agregar');
+ for(const k of con){
+  const g=x=>k.r[x]||0,fin=-(g('Saldo anterior')+g('Compras del mes')+g('Intereses de mora')+g('Intereses corrientes')+g('Avances')+g('Otros cargos')-g('Pagos / abonos')-g('Saldo a favor'));
+  const falta=()=>fin+g('Saldo anterior')-k.movs.reduce((s,m)=>s+m.valor,0),inte=g('Intereses de mora')+g('Intereses corrientes');
+  k.movs.sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  if(inte&&Math.abs(falta()+inte)<1)k.movs.push({fecha:k.movs[k.movs.length-1].fecha,desc:'Intereses corrientes y de mora',valor:-inte});
+  const banco=`Bancolombia Tarjeta ${k.num}${k.mon==='USD'?' USD':''}`;
+  if(k.r['Saldo anterior']==null||Math.abs(falta())>1)mal.push(banco);
+  out.push(...k.movs.map(m=>({...m,banco,ext:'Bancolombia',tarj:k.num,mon:k.mon,saldo:fin})));
+ }
+ out.per=per;out.aviso=` de la tarjeta ${con[0].num}`+(mal.length?', no cuadra '+mal.join(' y ')+', revísalo':', cuadra con el extracto');
+ return out;
+}
 // el pago desde la cuenta no se suma si el extracto de esa tarjeta ya está cargado
-const pagoCargado=m=>{const x=m.valor<0&&/pago tarj/i.test(m.desc)&&m.desc.match(/\*(\d{4})/);return x&&movs.some(k=>k.tarj===x[1]&&Math.abs(k.valor+m.valor)<1&&Math.abs(new Date(k.fecha)-new Date(m.fecha))<=5*864e5)};
+const pagoCargado=m=>{if(m.valor>=0||!/pago (tarj|autom? ?tc|tc\b|visa|master)/i.test(m.desc))return false;const x=m.desc.match(/\*(\d{4})/);return movs.some(k=>k.tarj&&(!x||k.tarj===x[1])&&Math.abs(k.valor+m.valor)<1&&Math.abs(new Date(k.fecha)-new Date(m.fecha))<=5*864e5)};
 async function dePdf(buf,banco){
  const pdf=await pdfjsLib.getDocument({data:buf,password:$('clave').value,isEvalSupported:false}).promise,out=[],escaneadas=[];
  let todo='';for(let p=1;p<=pdf.numPages;p++)todo+=(await (await pdf.getPage(p)).getTextContent()).items.map(i=>i.str).join(' ')+' ';
@@ -441,7 +469,9 @@ async function dePdf(buf,banco){
  const nu=/Nu Colombia|Nu Financiera/.test(todo);
  if(nu&&banco!=='Nu')throw Error('es un extracto de Nu, elige Nu en la lista de bancos');
  const tarj=/cupo total/i.test(todo)&&/pago m[ií]nimo/i.test(todo);
- if(tarj&&!/Banco Davivienda S\.A/i.test(todo))throw Error(/no tiene movimientos en el mes/i.test(todo)?'es una tarjeta de crédito sin movimientos en este periodo, no hay nada que agregar':'es una tarjeta de crédito y la app por ahora solo lee las de Davivienda');
+ const banc=/bancolombia\.com/i.test(todo);
+ if(banc&&banco!=='Bancolombia')throw Error('es un extracto de Bancolombia, elígelo en la lista de bancos');
+ if(tarj&&!banc&&!/Banco Davivienda S\.A/i.test(todo))throw Error(/no tiene movimientos en el mes/i.test(todo)?'es una tarjeta de crédito sin movimientos en este periodo, no hay nada que agregar':'es una tarjeta de crédito y la app por ahora solo lee las de Davivienda y Bancolombia');
  const navy=/navyfederal\.org/i.test(todo);
  if(navy&&banco!=='Navy Federal')throw Error('es un extracto de Navy Federal, elígelo en la lista de bancos');
  const davi=/Banco Davivienda S\.A/i.test(todo)&&(tarj||/informe del mes/i.test(todo));
@@ -453,11 +483,12 @@ async function dePdf(buf,banco){
   for(const i of items){const y=Math.round(i.transform[5]/3);(lines[y]??=[]).push(i)}
   for(const y of Object.keys(lines).sort((a,b)=>b-a)){
    const txt=lines[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
-   if(nu||navy||davi)filasNu.push(txt);else deTexto(txt,banco,out);
+   if(nu||navy||davi||(banc&&tarj))filasNu.push(txt);else deTexto(txt,banco,out);
   }
  }
  if(nu)return deNu(filasNu,banco);
  if(navy)return deNavy(filasNu,todo);
+ if(banc&&tarj)return deTarjetaBancolombia(filasNu);
  if(davi&&tarj)return deTarjeta(filasNu);
  if(davi)return deDavi(filasNu,todo);
  if(!out.length&&escaneadas.length)return leerImagenes(pdf,escaneadas,banco);
@@ -476,7 +507,7 @@ $('files').onchange=async e=>{
    const cuantos={};n.forEach(m=>{const k=m.fecha.slice(0,7);cuantos[k]=(cuantos[k]||0)+1});
    const per=n.per||Object.keys(cuantos).sort((a,b)=>cuantos[b]-cuantos[a])[0];
    if(per&&movs.some(m=>n.some(x=>x.banco===m.banco)&&(m.per||m.fecha.slice(0,7))===per)){msg.push(file.name+': no se agregó, ya hay un extracto de '+banco+' de '+nombreMes(per));continue}
-   movs.push(...n.map(m=>({...m,per,mon:US?'USD':'COP'})));
+   movs.push(...n.map(m=>({...m,per,mon:m.mon||(US?'USD':'COP')})));
    msg.push(file.name+': '+(n.length?(n.total??n.length)+' movimientos'+(n.aviso||''):'no encontré movimientos, prueba con el Excel o CSV del banco'));
   }catch(err){msg.push(file.name+': '+(err.name==='PasswordException'?'revisa la clave del PDF':(/^es un/.test(err.message)?'':'no se pudo leer, ')+err.message))}
  }
