@@ -258,14 +258,14 @@ function fecha(v){
  if(+mo>12||+d>31)return null;
  return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
-const AUTO=[[/fpl|\benel\b/i,'Luz','Pago Luz'],[/loan payment/i,'Préstamo','Pago préstamo'],[/homeowne|\bhoa\b/i,'HOA','Pago HOA'],[/cycle|service cha/i,'Cargos del banco','Cargo de servicio'],
+const AUTO=[[/fpl|\benel\b/i,'Luz','Pago Luz'],[/loan payment/i,'Préstamo','Pago préstamo'],[/princ(ipal)? p(ay)?mt/i,'Abono a capital','Abono a capital del préstamo'],[/wire fee/i,'Cargos del banco','Cobro por wire'],[/homeowne|\bhoa\b/i,'HOA','Pago HOA'],[/cycle|service cha/i,'Cargos del banco','Cargo de servicio'],
  [/\bcdt\b|fondo de inversi|titulos? de inversi/i,'Traslado','Inversión'],[/pago (tarj|autom? ?tc|tc\b|visa|master)|tarjeta de credito/i,'Tarjeta de crédito','Pago tarjeta de crédito'],[/retiro en cajero|retiro cajero/i,'Retiros en efectivo'],[/hacienda/i,'Impuestos y trámites'],[/comercio llave|llave de comercio/i,'Pagos a comercios por llave'],[/transferencia a llave|transferencia enviada|transferencia de fondos/i,'Envíos a personas'],[/animal|mascota|veterinari/i,'Mascotas'],[/\beds\b|terpel|texaco|primax|gasolin|parquea|\bpark(ing)?\b|hub movilidad/i,'Gasolina y parqueadero'],[/uber ?eats|rappi|didi ?food/i,'Domicilios'],[/uber|didi|cabify|indrive|transmilenio/i,'Transporte'],
  [/oxxo|novaventa|wingstop|subway|mc ?donald|crepes|kimiko|starbucks|juan valdez|restaurante|burger|kfc|domino|tostao|pan pa ya|bakery|\bmasa\b|frisby|corral|\bcafe\b/i,'Comida'],[/homecenter|dollarcity|\bikea\b/i,'Hogar'],[/panamericana lib/i,'Papelería y libros'],[/multiplex|cine|procinal/i,'Entretenimiento'],[/\bclu[bp]\b/i,'Clubes'],
  [/exito|carulla|jumbo|olimpica|tiendas d1|\bara\b|jeronimo martins|makro|carnes|fruver|pricesmart/i,'Mercado'],[/farmatodo|drogueria|cruz verde|farmacia/i,'Farmacia'],
  [/pago a (claro|movistar|tigo|wom|etb)|comunicacion celular/i,'Celular e internet'],[/anthropic|claude|openai|chatpdf|google \*|netflix|spotify|disney|apple\.com|youtube/i,'Suscripciones'],
  [/temu|eneba|amazon|mercado ?libre|shein|steam/i,'Compras en línea'],[/barber|peluquer/i,'Cuidado personal'],[/univ/i,'Universidad'],[/^enviaste a/i,'Envíos a personas'],[/4x1000|costos por retiro|gravamen|cuota (de )?manejo|cuota de seguro|^interes(es)? (corr|mora|de mora)/i,'Cargos del banco']];
 const auto=m=>m.tras||/^transfer (to|from) (shares|savings|checking|mmsa|money market)/i.test(m.desc)?['','Traslado',typeof m.tras==='string'?m.tras:'Traslado entre cuentas']:pagoCargado(m)?['','Traslado','Pago tarjeta de crédito']:m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b|titulos? de inversi/i.test(m.desc)?['','Traslado','Retiro de inversión']:null;
-const obs=m=>{if(m.obs!=null)return m.obs;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^(rendimiento|dividend)/i.test(m.desc)?'Rendimientos':'Depósito'):''};
+const obs=m=>{if(m.obs!=null)return m.obs;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^(rendimiento|dividend)/i.test(m.desc)?'Rendimientos':/\brent\b|arriendo/i.test(m.desc)?'Arriendo recibido':'Depósito'):''};
 const clas=m=>{const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k)));return{...m,cat:r?r.c:auto(m)?auto(m)[1]:'Sin categoría',prop:r&&r.p?r.p:'Sin propiedad'}};
 
 function deFilas(rows,banco){
@@ -278,7 +278,32 @@ function deFilas(rows,banco){
   return{fecha:r[f]?fecha(r[f]):null,desc:String(r[t]??''),valor:val,banco};
  }).filter(m=>m.fecha&&m.valor);
 }
+function deTerraNuevo(filas,banco){
+ const M=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],out=[],n=x=>+x.replace(/,/g,''),A='(\\d[\\d,]*\\.\\d\\d)';
+ let signo=0,ini,fin,dep,ret,mes=FIN.m,anio=FIN.a;
+ for(const l of filas){
+  const t=l.replace(/\.{2,}/g,'.');let x;
+  if(x=t.match(/Statement Thru Date\W*(\d\d)\/\d\d\/(20\d\d)/i)){mes=+x[1];anio=+x[2]}
+  if(x=t.match(new RegExp('Beginning Balance.*?\\$ ?'+A,'i')))ini=n(x[1]);
+  if(x=t.match(new RegExp('Ending Balance.*?\\$ ?'+A,'i')))fin=n(x[1]);
+  if(x=t.match(new RegExp('Deposits and Credits.*?\\$ ?'+A,'i')))dep=n(x[1]);
+  if(x=t.match(new RegExp('Withdrawals and Debits.*?\\$ ?'+A,'i')))ret=n(x[1]);
+  if(/DEPOSITS AND OTHER CREDITS/i.test(t)){signo=1;continue}
+  if(/DEBITS AND OTHER WITHDRAWALS|^\W*CHECKS( PAID| CLEARED)?\W*$/i.test(t)){signo=-1;continue}
+  if(/DAILY BALANCE|CHECKBOOK RECONCILIATION|CHECKS OUTSTANDING/i.test(t)){signo=0;continue}
+  x=signo&&t.match(new RegExp('^\\W*([A-Za-z]{3})[a-z]*\\.? (\\d\\d?) (.+?) \\$? ?'+A+'\\W*$'));
+  const m=x?M.indexOf(x[1].toLowerCase())+1:0;
+  if(m)out.push({fecha:`${m>mes?anio-1:anio}-${String(m).padStart(2,'0')}-${x[2].padStart(2,'0')}`,desc:/^\d+\*?$/.test(x[3])?'Cheque '+x[3]:x[3],valor:signo*n(x[4]),banco});
+ }
+ const s=k=>out.reduce((t,m)=>t+Math.max(k*m.valor,0),0),ok=(a,b)=>Math.abs(a-b)<.01;
+ out.forEach(m=>m.saldo=fin);
+ out.per=`${anio}-${String(mes).padStart(2,'0')}`;
+ out.aviso=ok(s(1),dep)&&ok(s(-1),ret)&&ok(ini+s(1)-s(-1),fin)?', cuadra con el extracto':', no cuadra con el extracto, revísalo';
+ return out;
+}
 function deOcr(lines,banco){
+ const filas=lines.map(l=>l.words.map(w=>w.text).join(' '));
+ if(filas.some(t=>/DEPOSITS AND OTHER CREDITS|DEBITS AND OTHER WITHDRAWALS/i.test(t)))return deTerraNuevo(filas,banco);
  const out=[];let db,cr,anio,saldo;
  for(const l of lines){
   const t=l.words.map(w=>w.text).join(' ');
@@ -291,7 +316,9 @@ function deOcr(lines,banco){
   const w=l.words[i],v=+w.text.replace(/,/g,'');
   out.push({fecha:`${anio||FIN.a}-${f[1]}-${f[2]}`,desc:l.words.slice(1,i).map(w=>w.text).join(' '),valor:Math.abs(w.bbox.x1-cr)<Math.abs(w.bbox.x1-db)?v:-v,banco});
  }
- return out.map(m=>({...m,saldo}));
+ const res=out.map(m=>({...m,saldo})),bi=filas.map(t=>t.match(/beginning balance.*?(\d[\d,]*\.\d\d)\s*$/i)).find(Boolean);
+ if(bi&&saldo!=null&&res.length)res.aviso=Math.abs(+bi[1].replace(/,/g,'')+res.reduce((t,m)=>t+m.valor,0)-saldo)<.01?', cuadra con el extracto':', no cuadra con el extracto, revísalo';
+ return res;
 }
 async function leerImagenes(pdf,paginas,banco,foto){
  if(window.claude)throw Error('las imágenes se leen abriendo con el archivo descargado App-lector-extractos-bancarios.html');
@@ -532,7 +559,7 @@ $('fila').onchange=pinta;
 let seguro=false;
 $('borrar').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Toca otra vez para borrar';return}movs=[];seguro=false;e.target.textContent='Borrar movimientos';pinta()};
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const SIN={luz:['luz','enel','fpl','electric','energia'],mortgage:['mortgage','hipoteca','prestamo','loan payment'],hoa:['hoa','homeowne','administracion'],agua:['agua','water','acueducto'],gas:['gas','vanti'],internet:['internet','etb','comcast','xfinity']};
+const SIN={'abono a capital':['abono a capital','capital','princ pmt'],luz:['luz','enel','fpl','electric','energia'],mortgage:['mortgage','hipoteca','prestamo','loan payment'],hoa:['hoa','homeowne','administracion'],agua:['agua','water','acueducto'],gas:['gas','vanti'],internet:['internet','etb','comcast','xfinity']};
 const palabra=(t,w)=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])').test(t);
 const VACIAS='cuanto cuanta gaste pague llevo mis gasto gastos gastado gastaron pago pagos pagado total por ciento porcentaje de del la el los las en y se es eso mes ano fue que con para propiedad casa apto dime cual ahorro'.split(' ');
 $('ask').onclick=()=>{

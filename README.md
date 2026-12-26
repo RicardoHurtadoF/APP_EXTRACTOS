@@ -23,6 +23,9 @@ Solo lee la cuenta de ahorros, no la tarjeta de crédito. Al cargar el extracto,
 
 Los rendimientos se agregan como un depósito al cierre del mes. Las compras reembolsadas no cuentan como gasto ni ingreso. Abrir o retirar un CDT cuenta como traslado.
 
+### Terrabank
+Sus PDF son imágenes, así que la app reconoce el texto y necesita internet. Lee el formato de 2023 y el de 2026, y revisa que los movimientos cuadren con el resumen del banco. El abono a capital va en una categoría aparte de la cuota del préstamo, y ambos cuentan como gasto.
+
 ### Navy Federal
 Un solo PDF trae varias cuentas, como Checking, Savings y Money Market. La app las separa, cada una con su saldo y su hoja en el Excel, y revisa que cuadren. Si una cuenta no se movió, aparece una fila "Sin movimientos" con su saldo.
 
