@@ -72,7 +72,7 @@ Si un valor quedó en la columna equivocada, pulsa **Cambiar columna**.
 Aquí están las reglas y los envíos de Colombia a EE. UU.
 
 ## Reglas
-Una regla le dice a la app qué es cada pago. Tiene un **texto** que aparece en la descripción, una **categoría** y, si quieres, una **propiedad**. No importan las mayúsculas ni las tildes. Si dos reglas coinciden, gana la que se creó primero.
+Una regla le dice a la app qué es cada pago. Tiene un **texto** que aparece en la descripción y una **categoría**. La **propiedad** es opcional y solo sirve para pagos de una casa o apartamento, como la luz o el HOA. Un gasto como Uber o mercado se deja sin propiedad. No importan las mayúsculas ni las tildes. Si dos reglas coinciden, gana la que se creó primero.
 
 | Texto | Categoría |
 |---|---|
