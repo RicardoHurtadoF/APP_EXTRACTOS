@@ -11,7 +11,7 @@ En GitHub pulsa **Code**, luego **Download ZIP**, descomprime y abre `App-lector
 | Terrabank y Navy Federal | Dólares (US$) |
 | Davivienda, Bancolombia y Nu | Pesos ($) |
 
-Acepta PDF, Excel, CSV y fotos (JPG, PNG, WEBP). La lectura de PDF se ha probado con extractos de Terrabank, Navy Federal y la cuenta de ahorros de Nu. Los demás bancos y las fotos faltan por probar, así que compara siempre con el original.
+Acepta PDF, Excel, CSV y fotos (JPG, PNG, WEBP). La lectura de PDF se ha probado con extractos de Terrabank, Navy Federal y la cuenta de ahorros de Nu. Los extractos de tarjeta de crédito todavía no se leen. Los demás bancos y las fotos faltan por probar, así que compara siempre con el original.
 
 ## Cargar extractos
 En **Inicio** elige el banco, escribe la clave si el PDF tiene una y selecciona los archivos. Puedes marcar varios a la vez con Ctrl (Cmd en Mac), siempre que sean del mismo banco. El año se toma del extracto.

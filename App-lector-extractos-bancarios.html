@@ -365,6 +365,7 @@ async function dePdf(buf,banco){
  detectar(todo);
  const nu=/Nu Colombia|Nu Financiera/.test(todo);
  if(nu&&banco!=='Nu')throw Error('es un extracto de Nu, elige Nu en la lista de bancos');
+ if(/cupo total/i.test(todo)&&/pago m[ií]nimo/i.test(todo))throw Error(/no tiene movimientos en el mes/i.test(todo)?'es una tarjeta de crédito sin movimientos en este periodo, no hay nada que agregar':'es una tarjeta de crédito y la app todavía solo lee cuentas de ahorros y corrientes');
  const navy=/navyfederal\.org/i.test(todo);
  if(navy&&banco!=='Navy Federal')throw Error('es un extracto de Navy Federal, elígelo en la lista de bancos');
  const filasNu=[];
@@ -397,7 +398,7 @@ $('files').onchange=async e=>{
    if(per&&movs.some(m=>(m.ext||m.banco)===banco&&(m.per||m.fecha.slice(0,7))===per)){msg.push(file.name+': no se agregó, ya hay un extracto de '+banco+' de '+nombreMes(per));continue}
    movs.push(...n.map(m=>({...m,per,mon:US?'USD':'COP'})));
    msg.push(file.name+': '+(n.length?(n.total??n.length)+' movimientos'+(n.aviso||''):'no encontré movimientos, prueba con el Excel o CSV del banco'));
-  }catch(err){msg.push(file.name+': '+(err.name==='PasswordException'?'revisa la clave del PDF':'no se pudo leer, '+err.message))}
+  }catch(err){msg.push(file.name+': '+(err.name==='PasswordException'?'revisa la clave del PDF':(/^es un/.test(err.message)?'':'no se pudo leer, ')+err.message))}
  }
  e.target.value='';pinta();$('estado').textContent=msg.join(' · ');
 };
