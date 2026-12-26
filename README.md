@@ -3,7 +3,7 @@
 Lee extractos bancarios, organiza los movimientos, muestra el balance y los gastos, y permite descargar todo a Excel. Los extractos se procesan en tu computador y no se envían a ningún servidor.
 
 ## Cómo abrirla
-En GitHub pulsa **Code**, luego **Download ZIP**, descomprime y abre `index.html` con Chrome o Edge en un computador. No hay que instalar nada. Solo se necesita internet para leer PDF escaneados y fotos.
+En GitHub pulsa **Code**, luego **Download ZIP**, descomprime y abre `App-lector-extractos-bancarios.html` con Chrome o Edge en un computador. No hay que instalar nada. Solo se necesita internet para leer PDF escaneados y fotos.
 
 ## Bancos y archivos
 | Banco | Moneda |
