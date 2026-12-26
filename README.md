@@ -40,13 +40,14 @@ El selector **Mes** muestra el balance de un mes aparte del total.
 | Columna | Qué significa |
 |---|---|
 | Fecha | Día, mes y año |
-| Descripción | Texto que trae el extracto |
-| Débito | Plata que salió |
-| Crédito | Plata que entró |
-| Balance | Saldo después de ese movimiento. Con * es solo el acumulado del mes, porque el extracto no trae saldo |
-| Categoría | Tipo de gasto según tus reglas |
-| Propiedad | Casa o apartamento según tus reglas |
+| Novedad | Texto que trae el extracto |
+| Retiros | Plata que salió |
+| Depósitos | Plata que entró |
+| Saldo | Lo que queda después de ese movimiento. Con * es solo el acumulado del mes, porque el extracto no trae saldo |
+| Observaciones | Explicación del movimiento. La app la llena con tus reglas y puedes cambiarla escribiendo encima |
 | Banco | Banco del extracto |
+
+La app ya reconoce la luz (FPL y Enel), el préstamo, el HOA y el cargo de servicio. Si creas una regla para ese texto, se usa la tuya.
 
 Si un valor quedó en la columna equivocada, pulsa **Cambiar columna**.
 
@@ -60,7 +61,7 @@ Una regla le dice a la app qué es cada pago. Tiene un **texto** que aparece en 
 |---|---|
 | FPL | Luz |
 | LOAN PAYMENT | Mortgage |
-| HOMEOWNE | Administración |
+| HOMEOWNE | HOA |
 
 Usa la categoría `Traslado` para la plata que pasa entre tus propias cuentas. Así no cuenta como ingreso ni gasto.
 
@@ -68,7 +69,24 @@ Usa la categoría `Traslado` para la plata que pasa entre tus propias cuentas. A
 En cada depósito en dólares que venga de Colombia, elige el débito sugerido o escribe los pesos que salieron. La app calcula cuántos pesos costó cada dólar y el promedio. No incluye comisiones cobradas aparte.
 
 ## Excel
-**Descargar Excel** crea un archivo con las hojas Movimientos, Resumen (la tabla dinámica como valores fijos), Ahorro y Envíos.
+**Descargar Excel** crea una hoja por banco con Fecha, Novedad, Retiros, Depósitos, Saldo y Observaciones. Incluye también las hojas Resumen (la tabla dinámica como valores fijos), Ahorro y Envíos. Trae filtros y la primera fila fija.
+
+## Cómo responde las preguntas
+No usa inteligencia artificial y la pregunta no sale de tu computador. La app busca palabras clave en lo que escribes.
+
+Ignora las tildes y las mayúsculas, e identifica el porcentaje, el año, el mes y la propiedad. Luego busca las categorías de tus reglas y algunos sinónimos. Por ejemplo, `luz` también encuentra `FPL` y `Enel`, y `mortgage` encuentra `hipoteca`. Las demás palabras las busca en la descripción de los movimientos. Al final suma los retiros que coinciden y calcula el porcentaje, separando pesos y dólares.
+
+Por eso no entiende preguntas libres como "¿gasté más que el mes pasado?".
+
+## Tecnología
+| Herramienta | Para qué se usa |
+|---|---|
+| HTML, CSS y JavaScript | La app completa, sin servidor |
+| PDF.js 3.11.174 | Abrir y leer los PDF |
+| Tesseract.js 5.1.1 | Reconocer texto (OCR) en PDF escaneados y fotos. Se descarga de internet |
+| SheetJS 0.18.5 | Leer extractos en Excel y CSV |
+| ExcelJS 4.4.0 | Crear el Excel con formato |
+| localStorage del navegador | Guardar movimientos y reglas en tu computador |
 
 ## Privacidad
 Los datos quedan guardados en el navegador de cada persona y no se sincronizan. No subas extractos ni capturas a este repositorio.
