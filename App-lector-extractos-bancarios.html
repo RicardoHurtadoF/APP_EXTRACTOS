@@ -249,12 +249,12 @@ function fecha(v){
  return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
 const AUTO=[[/fpl|\benel\b/i,'Luz','Pago Luz'],[/loan payment/i,'Préstamo','Pago préstamo'],[/homeowne|\bhoa\b/i,'HOA','Pago HOA'],[/cycle|service cha/i,'Cargos del banco','Cargo de servicio'],
- [/\bcdt\b|fondo de inversi/i,'Traslado','Inversión'],[/uber ?eats|rappi|didi ?food/i,'Domicilios'],[/uber|didi|cabify|indrive|transmilenio/i,'Transporte'],
- [/oxxo|novaventa|wingstop|subway|mc ?donald|crepes|kimiko|starbucks|juan valdez|restaurante|burger|kfc|domino|tostao/i,'Comida'],
- [/exito|carulla|jumbo|olimpica|tiendas d1|\bara\b|makro/i,'Mercado'],[/farmatodo|drogueria|cruz verde|farmacia/i,'Farmacia'],
- [/pago a (claro|movistar|tigo|wom|etb)/i,'Celular e internet'],[/anthropic|claude|openai|google \*|netflix|spotify|disney|apple\.com|youtube/i,'Suscripciones'],
- [/temu|eneba|amazon|mercado ?libre|shein|steam/i,'Compras en línea'],[/barber|peluquer/i,'Cuidado personal'],[/univ/i,'Universidad'],[/^enviaste a/i,'Envíos a personas'],[/4x1000|costos por retiro/i,'Cargos del banco']];
-const auto=m=>/^transfer (to|from) (shares|savings|checking|mmsa|money market)/i.test(m.desc)?['','Traslado','Traslado entre cuentas']:m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b/i.test(m.desc)?['','Traslado','Retiro de CDT']:null;
+ [/\bcdt\b|fondo de inversi|titulos? de inversi/i,'Traslado','Inversión'],[/pago tarj|tarjeta de credito/i,'Tarjeta de crédito','Pago tarjeta de crédito'],[/retiro en cajero|retiro cajero/i,'Retiros en efectivo'],[/hacienda/i,'Impuestos y trámites'],[/comercio llave|llave de comercio/i,'Pagos a comercios por llave'],[/transferencia a llave|transferencia enviada|transferencia de fondos/i,'Envíos a personas'],[/animal|mascota|veterinari/i,'Mascotas'],[/\beds\b|terpel|texaco|primax|gasolin|parquea/i,'Gasolina y parqueadero'],[/uber ?eats|rappi|didi ?food/i,'Domicilios'],[/uber|didi|cabify|indrive|transmilenio/i,'Transporte'],
+ [/oxxo|novaventa|wingstop|subway|mc ?donald|crepes|kimiko|starbucks|juan valdez|restaurante|burger|kfc|domino|tostao|pan pa ya|bakery|\bmasa\b/i,'Comida'],
+ [/exito|carulla|jumbo|olimpica|tiendas d1|\bara\b|jeronimo martins|makro/i,'Mercado'],[/farmatodo|drogueria|cruz verde|farmacia/i,'Farmacia'],
+ [/pago a (claro|movistar|tigo|wom|etb)|comunicacion celular/i,'Celular e internet'],[/anthropic|claude|openai|google \*|netflix|spotify|disney|apple\.com|youtube/i,'Suscripciones'],
+ [/temu|eneba|amazon|mercado ?libre|shein|steam/i,'Compras en línea'],[/barber|peluquer/i,'Cuidado personal'],[/univ/i,'Universidad'],[/^enviaste a/i,'Envíos a personas'],[/4x1000|costos por retiro|gravamen|cuota manejo/i,'Cargos del banco']];
+const auto=m=>m.tras||/^transfer (to|from) (shares|savings|checking|mmsa|money market)/i.test(m.desc)?['','Traslado','Traslado entre cuentas']:m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b|titulos? de inversi/i.test(m.desc)?['','Traslado','Retiro de inversión']:null;
 const obs=m=>{if(m.obs!=null)return m.obs;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^(rendimiento|dividend)/i.test(m.desc)?'Rendimientos':'Depósito'):''};
 const clas=m=>{const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k)));return{...m,cat:r?r.c:auto(m)?auto(m)[1]:'Sin categoría',prop:r&&r.p?r.p:'Sin propiedad'}};
 
@@ -359,6 +359,37 @@ function deNavy(lineas,todo){
  out.aviso=` en ${cuentas.length} cuentas`+(mal.length?', no cuadra '+mal.join(' y ')+', revísalo':', cuadra con el extracto');
  return out;
 }
+function deDavi(lineas,todo){
+ const p=[...norm(todo).matchAll(/([a-z]+) *\/ *(20\d\d)/g)].find(x=>MES.includes(x[1])),mes=p?MES.indexOf(p[1])+1:0;if(!mes)return[];
+ const anio=+p[2],per=anio+'-'+String(mes).padStart(2,'0'),n=x=>+x.replace(/,/g,''),out=[],cuentas=[];
+ const lim=s=>s.replace(/ (Compras y Pagos PSE|FRANQUICIA (MASTER CARD|VISA)|Redeban BreB|App Davivienda|DAVIPLATA|BTA PROCESOS ESP\.?|CAJA DE RETIRO CENIT)$/,'').replace(/\bN?\d{12}(\d{4})\b/g,(a,b)=>/^N?0+$/.test(a)?a:'*'+b).replace(/ ?\b0{8,}\b/,' (sin nombre de comercio)').replace(/ \d{8,}\b/g,'').replace(/^Compra (?!A Comercio)/,'').replace(/\.? 0000$/,'').trim();
+ let c=null,tipo='',pend='';
+ for(const t of lineas){
+  let x=t.match(/^CUENTA (CORRIENTE|DE AHORROS)$/i);if(x){tipo=/corr/i.test(x[1])?'Corriente':'Ahorros';continue}
+  x=t.match(/^\d{4} \d{4} (\d{4})$/);if(x&&tipo){c={banco:`Davivienda ${tipo} ${x[1]}`,movs:[],v:{}};cuentas.push(c);continue}
+  if(!c)continue;
+  x=norm(t).match(/^(saldo anterior|mas creditos|menos debitos|nuevo saldo)(?: \$ ?([\d,]+\.\d\d) ?(-?))?/);
+  if(x){if(x[2])c.v[x[1]]=n(x[2])*(x[3]?-1:1);else pend=x[1];continue}
+  x=t.match(/^\$ ?([\d,]+\.\d\d) ?(-?)$/);if(x&&pend){c.v[pend]=n(x[1])*(x[2]?-1:1);pend='';continue}
+  let m=null;
+  x=t.match(/^(\d\d) (\d\d) \$ ?([\d,]*\.\d\d) ?([+-]) (\d{4}) (.+)$/);
+  if(x)m={d:x[1],mm:x[2],v:n(x[3]),s:x[4],doc:x[5],desc:x[6]};
+  else{x=t.match(/^(\d\d) (\d\d) (.+?)(?: (\d{4}))? \$ ?([\d,]*\.\d\d) ?([+-]) \$ ?([\d,]*\.\d\d) ?([+-])$/);if(x)m={d:x[1],mm:x[2],desc:x[3],doc:x[4],v:n(x[5]),s:x[6],bal:n(x[7])*(x[8]==='-'?-1:1)}}
+  if(m&&m.v)c.movs.push({fecha:`${+m.mm>mes?anio-1:anio}-${m.mm}-${m.d}`,desc:lim(m.desc),valor:m.s==='-'?-m.v:m.v,doc:m.doc,...(m.bal!=null?{bal:m.bal}:{})});
+ }
+ // plata que pasa entre las dos cuentas del mismo extracto
+ for(const a of cuentas)for(const m of a.movs)if(/transferencia de fondos/i.test(m.desc)&&cuentas.some(b=>b!==a&&b.movs.some(k=>k.doc===m.doc&&k.valor===-m.valor&&k.fecha===m.fecha)))m.tras=true;
+ const mal=[],ok=(a,b)=>Math.abs(a-b)<.01;
+ for(const k of cuentas){
+  const v=k.v,e=k.movs.reduce((s,m)=>s+Math.max(m.valor,0),0),s=k.movs.reduce((s,m)=>s-Math.min(m.valor,0),0),fin=v['nuevo saldo'];
+  if(!ok(e,v['mas creditos'])||!ok(s,v['menos debitos'])||!ok(v['saldo anterior']+e-s,fin))mal.push(k.banco);
+  if(!k.movs.length)k.movs.push({fecha:per+'-'+new Date(anio,mes,0).getDate(),desc:'Sin movimientos',valor:0,bal:fin});
+  out.push(...k.movs.map(({doc,...m})=>({...m,banco:k.banco,ext:'Davivienda',saldo:fin})));
+ }
+ out.per=per;out.total=out.filter(m=>m.valor).length;
+ out.aviso=` en ${cuentas.length} ${cuentas.length===1?'cuenta':'cuentas'}`+(mal.length?', no cuadra '+mal.join(' y ')+', revísalo':', cuadra con el extracto');
+ return out;
+}
 async function dePdf(buf,banco){
  const pdf=await pdfjsLib.getDocument({data:buf,password:$('clave').value,isEvalSupported:false}).promise,out=[],escaneadas=[];
  let todo='';for(let p=1;p<=pdf.numPages;p++)todo+=(await (await pdf.getPage(p)).getTextContent()).items.map(i=>i.str).join(' ')+' ';
@@ -368,6 +399,8 @@ async function dePdf(buf,banco){
  if(/cupo total/i.test(todo)&&/pago m[ií]nimo/i.test(todo))throw Error(/no tiene movimientos en el mes/i.test(todo)?'es una tarjeta de crédito sin movimientos en este periodo, no hay nada que agregar':'es una tarjeta de crédito y la app todavía solo lee cuentas de ahorros y corrientes');
  const navy=/navyfederal\.org/i.test(todo);
  if(navy&&banco!=='Navy Federal')throw Error('es un extracto de Navy Federal, elígelo en la lista de bancos');
+ const davi=/Banco Davivienda S\.A/i.test(todo)&&/informe del mes/i.test(todo);
+ if(davi&&banco!=='Davivienda')throw Error('es un extracto de Davivienda, elígelo en la lista de bancos');
  const filasNu=[];
  for(let p=1;p<=pdf.numPages;p++){
   const lines={};
@@ -375,11 +408,12 @@ async function dePdf(buf,banco){
   for(const i of items){const y=Math.round(i.transform[5]/3);(lines[y]??=[]).push(i)}
   for(const y of Object.keys(lines).sort((a,b)=>b-a)){
    const txt=lines[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
-   if(nu||navy)filasNu.push(txt);else deTexto(txt,banco,out);
+   if(nu||navy||davi)filasNu.push(txt);else deTexto(txt,banco,out);
   }
  }
  if(nu)return deNu(filasNu,banco);
  if(navy)return deNavy(filasNu,todo);
+ if(davi)return deDavi(filasNu,todo);
  if(!out.length&&escaneadas.length)return leerImagenes(pdf,escaneadas,banco);
  return out;
 }
@@ -395,7 +429,7 @@ $('files').onchange=async e=>{
    else{const csv=/\.csv$/i.test(file.name);const wb=XLSX.read(csv?new TextDecoder().decode(buf):buf,{type:csv?'string':'array',cellDates:!csv,raw:csv});n=deFilas(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),banco)}
    const cuantos={};n.forEach(m=>{const k=m.fecha.slice(0,7);cuantos[k]=(cuantos[k]||0)+1});
    const per=n.per||Object.keys(cuantos).sort((a,b)=>cuantos[b]-cuantos[a])[0];
-   if(per&&movs.some(m=>(m.ext||m.banco)===banco&&(m.per||m.fecha.slice(0,7))===per)){msg.push(file.name+': no se agregó, ya hay un extracto de '+banco+' de '+nombreMes(per));continue}
+   if(per&&movs.some(m=>n.some(x=>x.banco===m.banco)&&(m.per||m.fecha.slice(0,7))===per)){msg.push(file.name+': no se agregó, ya hay un extracto de '+banco+' de '+nombreMes(per));continue}
    movs.push(...n.map(m=>({...m,per,mon:US?'USD':'COP'})));
    msg.push(file.name+': '+(n.length?(n.total??n.length)+' movimientos'+(n.aviso||''):'no encontré movimientos, prueba con el Excel o CSV del banco'));
   }catch(err){msg.push(file.name+': '+(err.name==='PasswordException'?'revisa la clave del PDF':(/^es un/.test(err.message)?'':'no se pudo leer, ')+err.message))}

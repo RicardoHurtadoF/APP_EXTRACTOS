@@ -11,7 +11,7 @@ En GitHub pulsa **Code**, luego **Download ZIP**, descomprime y abre `App-lector
 | Terrabank y Navy Federal | Dólares (US$) |
 | Davivienda, Bancolombia y Nu | Pesos ($) |
 
-Acepta PDF, Excel, CSV y fotos (JPG, PNG, WEBP). La lectura de PDF se ha probado con extractos de Terrabank, Navy Federal y la cuenta de ahorros de Nu. Los extractos de tarjeta de crédito todavía no se leen. Los demás bancos y las fotos faltan por probar, así que compara siempre con el original.
+Acepta PDF, Excel, CSV y fotos (JPG, PNG, WEBP). La lectura de PDF se ha probado con extractos de Terrabank, Navy Federal, Davivienda y la cuenta de ahorros de Nu. Los extractos de tarjeta de crédito todavía no se leen. Los demás bancos y las fotos faltan por probar, así que compara siempre con el original.
 
 ## Cargar extractos
 En **Inicio** elige el banco, escribe la clave si el PDF tiene una y selecciona los archivos. Puedes marcar varios a la vez con Ctrl (Cmd en Mac), siempre que sean del mismo banco. El año se toma del extracto.
@@ -27,6 +27,9 @@ Los rendimientos se agregan como un depósito al cierre del mes. Las compras ree
 Un solo PDF trae varias cuentas, como Checking, Savings y Money Market. La app las separa, cada una con su saldo y su hoja en el Excel, y revisa que cuadren. Si una cuenta no se movió, aparece una fila "Sin movimientos" con su saldo.
 
 El periodo puede cruzar dos meses. En Movimientos se guarda en el mes en que termina el extracto, y en Inicio cada movimiento cuenta en el mes de su fecha.
+
+### Davivienda
+Lee la cuenta corriente y la de ahorros, aunque vengan en el mismo PDF, y revisa que cuadren con el resumen del banco. La plata que pasa entre esas dos cuentas cuenta como traslado. El pago de la tarjeta de crédito cuenta como un solo gasto, sin el detalle de las compras.
 
 ## Las pantallas
 El menú está abajo.
