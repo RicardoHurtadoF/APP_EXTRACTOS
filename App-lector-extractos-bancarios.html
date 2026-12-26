@@ -151,6 +151,7 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-si
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dona{width:180px;height:180px;border-radius:50%;margin:12px auto;-webkit-mask:radial-gradient(transparent 55%,#000 56%);mask:radial-gradient(transparent 55%,#000 56%)}
 details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 0}summary{cursor:pointer;font-weight:600}details p{margin:10px 0}
+.ojo{background:var(--tint);border-left:4px solid var(--gasto);border-radius:8px;padding:10px 14px}
 .ley{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .ley i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px}
 </style>
@@ -180,6 +181,19 @@ details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 
 </section>
 
 <section>
+<h2>Comparar meses</h2>
+<div class="r"><select id="cmA" aria-label="Mes de referencia"></select> con <select id="cmB" aria-label="Mes a comparar"></select></div>
+<div id="cmp"></div>
+</section>
+
+<section>
+<h2>Patrimonio total</h2>
+<p>Lo que hay en todas las cuentas menos lo que se debe en las tarjetas, según el último extracto de cada una. No incluye propiedades, préstamos, CDT ni otras inversiones.</p>
+<div class="r"><label for="dolar">Dólar a $</label><input id="dolar" type="number" min="0" placeholder="Opcional, ej. 4000" style="width:12em"></div>
+<div id="pat"></div>
+</section>
+
+<section>
 <h2>Preguntar</h2>
 <div class="r"><input id="q" placeholder="10% de luz y mortgage en 2026" style="flex:1"><button id="ask">Consultar</button></div>
 <div id="resp"></div>
@@ -194,7 +208,9 @@ details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 
 <section>
 <h2>Movimientos</h2>
 <p>Revisa que coincidan con el extracto. Puedes escribir en Observaciones. El saldo con * es el acumulado del mes, porque el extracto no trae saldo. Toca Cambiar columna si un retiro aparece como depósito.</p>
-<div class="r">Mes <select id="mes"></select></div>
+<div class="r"><input id="bus" type="search" placeholder="Buscar por nombre, observación o valor" aria-label="Buscar movimientos" style="flex:1;min-width:14em"></div>
+<div class="r"><select id="mes" aria-label="Mes"></select><select id="fTipo" aria-label="Tipo"><option value="">Retiros y depósitos</option><option value="r">Solo retiros</option><option value="d">Solo depósitos</option></select><select id="fCat" aria-label="Categoría"></select><select id="fBan" aria-label="Cuenta"></select></div>
+<div class="r"><input id="fMin" type="number" min="0" placeholder="Valor desde" aria-label="Valor desde" style="width:9em"><input id="fMax" type="number" min="0" placeholder="Valor hasta" aria-label="Valor hasta" style="width:9em"><button id="fLimpia">Quitar filtros</button></div>
 <div id="res"></div>
 <div class="s"><table id="mov"></table></div>
 </section>
@@ -549,6 +565,8 @@ function tabla(){
 function pinta(){
  try{localStorage.setItem('casa',JSON.stringify({movs,reglas,cfg}))}catch(e){}
  extra();
+ comparar();
+ patrimonio();
  $('reglas').innerHTML=reglas.map((r,i)=>`<div class="r">“${esc(r.k)}” es ${esc(r.c)}${r.p?', '+esc(r.p):''} <button data-r="${i}">Quitar</button></div>`).join('');
  $('piv').innerHTML=movs.length?tabla().map((r,i)=>'<tr>'+r.map((c,j)=>`<t${i?'d':'h'} class="${j?'n':''}">${typeof c==='number'?plata(c):esc(c)}</t${i?'d':'h'}>`).join('')+'</tr>').join(''):'<tr><td>Sube un extracto para ver la tabla.</td></tr>';
  movimientos();
@@ -624,23 +642,76 @@ function saldos(){
  }
  return res;
 }
+function opciones(k,todas,xs,nom=x=>x){
+ const v=$(k).value;$(k).innerHTML=(todas?`<option value="">${todas}</option>`:'')+xs.map(x=>`<option value="${esc(x)}">${esc(nom(x))}</option>`).join('');
+ if(xs.includes(v))$(k).value=v;
+}
+const perDe=m=>m.per||m.fecha.slice(0,7);
+const pct=n=>Math.abs(n)>=1000?'más de 10 veces':Math.round(Math.abs(n))+'%';
+function comparar(){
+ const g=vista().filter(m=>m.valor<0&&m.cat!=='Traslado'),v=vista(),ks=[...new Set(v.map(m=>m.fecha.slice(0,7)))].sort();
+ if(ks.length<2){$('cmA').hidden=$('cmB').hidden=true;$('cmp').innerHTML='<p>Sube extractos de al menos dos meses para compararlos.</p>';return}
+ $('cmA').hidden=$('cmB').hidden=false;
+ // por defecto, los dos últimos meses que tienen extracto propio
+ const pers=[...new Set(v.map(perDe))].filter(k=>ks.includes(k)).sort(),base=pers.length>1?pers:ks,antes=[$('cmA').value,$('cmB').value],al=[...ks].reverse();
+ opciones('cmA','',al,nombreMes);opciones('cmB','',al,nombreMes);
+ if(!cfg.cmp||!ks.includes(antes[0])||!ks.includes(antes[1])){$('cmA').value=base[base.length-2];$('cmB').value=base[base.length-1]}
+ const A=$('cmA').value,B=$('cmB').value;
+ if(A===B){$('cmp').innerHTML='<p>Elige dos meses distintos.</p>';return}
+ const tot=(k,c)=>g.filter(m=>m.fecha.startsWith(k)&&(!c||m.cat===c)).reduce((s,m)=>s-m.valor,0),a=tot(A),b=tot(B),d=b-a;
+ const filas=[...new Set(g.filter(m=>m.fecha.startsWith(A)||m.fecha.startsWith(B)).map(m=>m.cat))].map(c=>[c,tot(A,c),tot(B,c)]).sort((x,y)=>Math.abs(y[2]-y[1])-Math.abs(x[2]-x[1]));
+ const cambio=(x,y)=>Math.abs(y-x)<.005?'Igual':!x?'Nuevo':!y?'Sin gasto':(y>x?'Subió ':'Bajó ')+pct((y-x)/x*100);
+ const sube=filas.filter(f=>f[2]>f[1])[0],baja=filas.filter(f=>f[2]<f[1])[0];
+ const cu=k=>new Set(v.filter(m=>perDe(m)===k).map(m=>m.banco)),ca=cu(A),cb=cu(B),faltan=[[A,[...cb].filter(x=>!ca.has(x))],[B,[...ca].filter(x=>!cb.has(x))]].filter(x=>x[1].length);
+ $('cmp').innerHTML=(faltan.length?`<p class="ojo"><b>Ojo, la comparación puede engañar.</b> ${faltan.map(([k,x])=>`En ${nombreMes(k)} no hay extracto de ${esc(x.join(', '))}`).join('. ')}.</p>`:'')
+ +`<p>En ${nombreMes(B)} se gastaron <b>${plata(b)}</b>, ${Math.abs(d)<.005?'lo mismo':`<b>${plata(Math.abs(d))}</b> ${d>0?'más':'menos'}`} que en ${nombreMes(A)}.${sube?` Lo que más subió fue ${esc(sube[0])}, ${plata(sube[2]-sube[1])}.`:''}${baja?` Lo que más bajó fue ${esc(baja[0])}, ${plata(baja[1]-baja[2])}.`:''}</p>`
+ +`<div class="s"><table><tr><th>Categoría</th><th class="n">${nombreMes(A)}</th><th class="n">${nombreMes(B)}</th><th class="n">Diferencia</th><th>Cambio</th></tr>${[...filas,['Total',a,b]].map(([c,x,y])=>`<tr><td>${esc(c)}</td><td class="n">${plata(x)}</td><td class="n">${plata(y)}</td><td class="n">${y-x>0?'+':''}${plata(y-x)}</td><td>${cambio(x,y)}</td></tr>`).join('')}</table></div>`;
+}
+function linea(puntos,mo){
+ const W=640,H=190,vs=puntos.map(p=>p[1]),hi=Math.max(0,...vs),lo=Math.min(0,...vs),r=hi-lo||1,tm=puntos.map(p=>+p[0].slice(0,4)*12+ +p[0].slice(5)),x=i=>20+(tm[i]-tm[0])/(tm[tm.length-1]-tm[0])*(W-40),y=n=>28+(hi-n)/r*(H-62);
+ const u=puntos.length-1,corto=k=>MES[+k.slice(5)-1].slice(0,3)+' '+k.slice(2,4),ver=new Set();let lim=x(u)+1e3;for(let i=u;i>=0;i--)if(lim-x(i)>=70&&(i===0||x(i)-x(0)>=70)){ver.add(i);lim=x(i)}
+ return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Patrimonio por mes, de ${plata(vs[0],mo)} a ${plata(vs[u],mo)}" style="width:100%;height:auto"><line x1="20" x2="${W-20}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1"/><polyline points="${puntos.map((p,i)=>x(i)+','+y(p[1])).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>${puntos.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[1])}" r="5" fill="var(--acc)"><title>${nombreMes(p[0])}, ${plata(p[1],mo)}</title></circle>${!ver.has(i)?'':`<text x="${x(i)}" y="${H-6}" text-anchor="${i?i===u?'end':'middle':'start'}" font-size="13" fill="var(--soft)">${corto(p[0])}</text>`}`).join('')}<text x="${x(u)}" y="${Math.max(16,y(vs[u])-11)}" text-anchor="end" font-size="14" font-weight="600" fill="var(--ink)">${plata(vs[u],mo)}</text></svg>`;
+}
+function patrimonio(){
+ const bal=saldos(),ctas={},sin=new Set();
+ [...movs].sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(m=>{const s=bal.get(m);if(s.ac){sin.add(m.banco);return}const c=ctas[m.banco]??={mo:mon(m),per:{}};c.per[perDe(m)]=m.saldo??s.v});
+ const L=Object.entries(ctas),ks=[...new Set(L.flatMap(([,c])=>Object.keys(c.per)))].sort(),T=+cfg.dolar||0;
+ if(document.activeElement!==$('dolar'))$('dolar').value=cfg.dolar||'';
+ const aviso=sin.size?`<p>No se incluye ${esc([...sin].join(', '))}, porque su extracto no trae saldo.</p>`:'';
+ if(!L.length){$('pat').innerHTML=(movs.length?'':'<p>Sube extractos para ver el patrimonio.</p>')+aviso;return}
+ const ult=(c,k)=>Object.keys(c.per).filter(x=>x<=k).sort().pop(),fin=ks[ks.length-1];
+ const suma=(mo,k)=>L.filter(([,c])=>c.mo===mo&&ult(c,k)).reduce((s,[,c])=>s+c.per[ult(c,k)],0);
+ const mos=['COP','USD'].filter(mo=>L.some(([,c])=>c.mo===mo)),junto=mos.length>1&&T>0,todo=k=>suma('COP',k)+suma('USD',k)*T;
+ const graf=(f,mo,desde)=>{const p=ks.filter(k=>k>=desde).map(k=>[k,f(k)]);return p.length>1?linea(p,mo):''},ini=mo=>L.filter(([,c])=>c.mo===mo).flatMap(([,c])=>Object.keys(c.per)).sort()[0];
+ const partes=new Set(L.map(([,c])=>Object.keys(c.per).sort()[0])).size>1,viejas=L.some(([,c])=>ult(c,fin)!==fin);
+ $('pat').innerHTML=(junto?`<div class="hero">Patrimonio total en pesos<b>${plata(todo(fin),'COP')}</b>${plata(suma('COP',fin),'COP')} más ${plata(suma('USD',fin),'USD')} a ${plata(T,'COP')} por dólar</div>${graf(todo,'COP',ks[0])}`
+  :mos.map(mo=>`<div class="hero">Patrimonio en ${mo==='COP'?'pesos':'dólares'}<b>${plata(suma(mo,fin),mo)}</b></div>${graf(k=>suma(mo,k),mo,ini(mo))}`).join('')+(mos.length>1?'<p>Escribe a cuánto está el dólar para ver todo junto en pesos.</p>':''))
+ +`<div class="s"><table><tr><th>Cuenta</th><th class="n">Saldo</th><th>Último extracto</th></tr>${L.sort((a,b)=>a[0].localeCompare(b[0])).map(([n,c])=>`<tr><td>${esc(n)}</td><td class="n">${plata(c.per[ult(c,fin)],c.mo)}</td><td>${nombreMes(ult(c,fin))}</td></tr>`).join('')}</table></div>`
+ +(ks.length<2?'<p>Con extractos de más meses aparece una línea que muestra cómo va cambiando.</p>':'')
+ +(viejas?'<p>Las cuentas sin extracto reciente usan su último saldo conocido. Súbelas al mismo mes para que el total sea exacto.</p>':'')
+ +(partes&&ks.length>1?'<p>Cada cuenta entra en la línea desde su primer extracto, así que un salto puede ser una cuenta que se sumó y no plata nueva.</p>':'')+aviso;
+}
 function movimientos(){
  const bal=saldos();
  const per=m=>m.per||m.fecha.slice(0,7),ps=[...new Set(movs.map(per))].sort().reverse();
  const sel=ps.includes($('mes').value)?$('mes').value:'';
  $('mes').innerHTML='<option value="">Todos los meses</option>'+ps.map(k=>`<option value="${k}">${nombreMes(k)}</option>`).join('');
  $('mes').value=sel;
- const lista=movs.map((m,i)=>[m,i]).filter(([m])=>!sel||per(m)===sel).sort((a,b)=>a[0].fecha.localeCompare(b[0].fecha));
+ opciones('fCat','Todas las categorías',[...new Set(movs.map(m=>clas(m).cat))].sort());opciones('fBan','Todas las cuentas',[...new Set(movs.map(m=>m.banco))].sort());
+ const pal=norm($('bus').value).split(/\s+/).filter(Boolean),F={t:$('fTipo').value,c:$('fCat').value,b:$('fBan').value,mi:+$('fMin').value||0,ma:+$('fMax').value||Infinity},filtra=pal.length||F.t||F.c||F.b||F.mi||F.ma<Infinity;
+ const pasa=m=>{const a=Math.abs(m.valor);if(F.t&&(F.t==='r'?m.valor>=0:m.valor<=0)||F.b&&m.banco!==F.b||a<F.mi||a>F.ma)return false;const c=clas(m);if(F.c&&c.cat!==F.c)return false;const t=norm([m.desc,obs(m),c.cat,c.prop,m.banco,dia(m.fecha),plata(a,mon(m)),a].join(' '));return pal.every(p=>t.includes(p))};
+ const lista=movs.map((m,i)=>[m,i]).filter(([m])=>(!sel||per(m)===sel)&&(!filtra||pasa(m))).sort((a,b)=>a[0].fecha.localeCompare(b[0].fecha));
  const suma=(a,c)=>{const x=a.filter(m=>mon(m)===c),d=x.reduce((s,m)=>s-Math.min(m.valor,0),0),h=x.reduce((s,m)=>s+Math.max(m.valor,0),0);return x.length?`retiros ${plata(d,c)}, depósitos ${plata(h,c)}, balance <b>${plata(h-d,c)}</b>`:''};
  let res='';
- for(const c of['COP','USD']){
+ if(filtra){res=`<p><b>${lista.length}</b> ${lista.length===1?'movimiento encontrado':'movimientos encontrados'}${sel?' en '+nombreMes(sel):''}</p>`;for(const c of['COP','USD']){const x=suma(lista.map(y=>y[0]),c);if(x)res+=`<p>${c==='COP'?'En pesos':'En dólares'}, ${x}</p>`}}
+ else for(const c of['COP','USD']){
   if(sel&&suma(lista.map(x=>x[0]),c))res+=`<p>${nombreMes(sel)}, ${suma(lista.map(x=>x[0]),c)}</p>`;
   if(suma(movs,c))res+=`<p>Total de todos los meses, ${suma(movs,c)}</p>`;
  }
- const fin={};lista.forEach(([m])=>{if(m.saldo!=null)fin[m.banco+'|'+per(m)]=m});
+ const fin={};if(!filtra)lista.forEach(([m])=>{if(m.saldo!=null)fin[m.banco+'|'+per(m)]=m});
  res+=Object.values(fin).map(m=>`<p>Saldo final ${esc(m.banco)}, ${nombreMes(per(m))}, <b>${plata(m.saldo,mon(m))}</b></p>`).join('');
  $('res').innerHTML=res;
- $('mov').innerHTML='<tr><th>Fecha</th><th>Novedad</th><th class="n">Retiros</th><th class="n">Depósitos</th><th class="n">Saldo</th><th>Observaciones</th><th>Banco</th><th></th></tr>'+lista.map(([m,i])=>{const v=plata(Math.abs(m.valor),mon(m));return`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${m.valor<0?v:''}</td><td class="n">${m.valor>0?v:''}</td><td class="n">${plata(bal.get(m).v,mon(m))}${bal.get(m).ac?' *':''}</td><td><input data-o="${i}" aria-label="Observaciones" value="${esc(obs(m))}" style="width:12em"></td><td>${esc(m.banco)}</td><td><button data-s="${i}">Cambiar columna</button></td></tr>`}).join('');
+ $('mov').innerHTML='<tr><th>Fecha</th><th>Novedad</th><th class="n">Retiros</th><th class="n">Depósitos</th><th class="n">Saldo</th><th>Observaciones</th><th>Banco</th><th></th></tr>'+lista.map(([m,i])=>{const v=plata(Math.abs(m.valor),mon(m));return`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${m.valor<0?v:''}</td><td class="n">${m.valor>0?v:''}</td><td class="n">${plata(bal.get(m).v,mon(m))}${bal.get(m).ac?' *':''}</td><td><input data-o="${i}" aria-label="Observaciones" value="${esc(obs(m))}" style="width:12em"></td><td>${esc(m.banco)}</td><td><button data-s="${i}">Cambiar columna</button></td></tr>`}).join('')+(filtra&&!lista.length?'<tr><td colspan="8">No hay movimientos con esos filtros.</td></tr>':'');
 }
 function extra(){
  if(movs.length&&!vista().length){$('ver').value=mon(movs[0]);return pinta()}
@@ -663,7 +734,12 @@ function extra(){
 document.onchange=e=>{const t=e.target;if(t.dataset.o){movs[t.dataset.o].obs=t.value.trim()||undefined;pinta()}if(t.dataset.k){cfg.pares[t.dataset.k]=t.value;pinta()}};
 $('ver').onchange=pinta;
 $('periodo').onchange=pinta;
-$('mes').onchange=pinta;
+for(const k of['mes','fTipo','fCat','fBan'])$(k).onchange=movimientos;
+for(const k of['bus','fMin','fMax'])$(k).oninput=movimientos;
+$('fLimpia').onclick=()=>{for(const k of['bus','mes','fTipo','fCat','fBan','fMin','fMax'])$(k).value='';movimientos()};
+for(const k of['cmA','cmB'])$(k).onchange=()=>{cfg.cmp=1;comparar()};
+$('dolar').oninput=e=>{cfg.dolar=+e.target.value||0;patrimonio()};
+$('dolar').onchange=pinta;
 let dl=null;
 if(window.claude&&claude.use)claude.use('downloads').then(d=>dl=d);
 function hoja(wb,nombre,filas,anchos,cuenta){
@@ -694,7 +770,7 @@ $('excel').onclick=async()=>{
 };
 $('excel2').onclick=()=>$('excel').onclick();
 pinta();
-const TABS=['Inicio','Preguntar','Movimientos','Más'],DE=[0,0,1,1,2,3,3];
+const TABS=['Inicio','Preguntar','Movimientos','Más'],DE=[0,0,0,0,1,1,2,3,3];
 const secs=[...document.querySelectorAll('section')];
 const ir=t=>{secs.forEach((x,i)=>x.hidden=DE[i]!==t);[...document.querySelector('nav').children].forEach((b,i)=>i===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0)};
 TABS.forEach((n,i)=>{const b=document.createElement('button');b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${['M3 11l9-8 9 8M5 10v10h14V10','M4 5h16v11H9l-5 4z','M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01','M5 12h.01M12 12h.01M19 12h.01'][i]}"/></svg>${n}`;b.onclick=()=>ir(i);document.querySelector('nav').append(b)});

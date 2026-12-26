@@ -47,6 +47,10 @@ El menú está abajo.
 ### Inicio
 Muestra el **balance total**, que es lo que entró menos lo que salió. En **Periodo** eliges todo, un año o un mes. En **Ver cuentas en** eliges pesos o dólares, ya que nunca se mezclan. Las barras comparan ingresos y gastos de cada mes, y el círculo reparte los gastos por categoría.
 
+**Comparar meses** muestra cuánto cambió el gasto de cada categoría entre dos meses. Si a uno de los meses le falta el extracto de alguna cuenta, la app avisa, ya que la comparación no sería justa. Usa la moneda elegida en Ver cuentas en.
+
+**Patrimonio total** suma el último saldo de cada cuenta y resta lo que se debe en las tarjetas. Si escribes a cuánto está el dólar, junta pesos y dólares en un solo valor. No incluye propiedades, préstamos, CDT ni otras inversiones.
+
 ### Preguntar
 Escribe una pregunta con la categoría, la propiedad o una palabra del movimiento. Puedes agregar mes, año y porcentaje.
 
@@ -58,7 +62,9 @@ Escribe una pregunta con la categoría, la propiedad o una palabra del movimient
 Está en la pantalla Preguntar. Suma solo los gastos, con los meses en las columnas y un total al final. En **Filas** eliges si agrupar por categoría, propiedad o banco. Usa la moneda elegida en Inicio y no cambia con el Periodo.
 
 ### Movimientos
-El selector **Mes** muestra el balance de un mes aparte del total.
+El selector de mes muestra el balance de un mes aparte del total.
+
+El **buscador** encuentra movimientos por nombre, observación, categoría o valor. También puedes filtrar por retiros o depósitos, categoría, cuenta y rango de valor, y arriba sale la suma de lo encontrado. **Quitar filtros** muestra todo otra vez.
 
 | Columna | Qué significa |
 |---|---|
