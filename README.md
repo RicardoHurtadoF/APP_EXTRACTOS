@@ -11,7 +11,7 @@ En GitHub pulsa **Code**, luego **Download ZIP**, descomprime y abre `App-lector
 | Terrabank y Navy Federal | Dólares (US$) |
 | Davivienda, Bancolombia y Nu | Pesos ($) |
 
-Acepta PDF, Excel, CSV y fotos (JPG, PNG, WEBP). La lectura de PDF se ha probado con un extracto de Terrabank y uno de la cuenta de ahorros de Nu. Los demás bancos y las fotos faltan por probar, así que compara siempre con el original.
+Acepta PDF, Excel, CSV y fotos (JPG, PNG, WEBP). La lectura de PDF se ha probado con extractos de Terrabank, Navy Federal y la cuenta de ahorros de Nu. Los demás bancos y las fotos faltan por probar, así que compara siempre con el original.
 
 ## Cargar extractos
 En **Inicio** elige el banco, escribe la clave si el PDF tiene una y selecciona los archivos. Puedes marcar varios a la vez con Ctrl (Cmd en Mac), siempre que sean del mismo banco. El año se toma del extracto.
@@ -22,6 +22,11 @@ No se admiten dos extractos del mismo banco, año y mes. Para volver a empezar p
 Solo lee la cuenta de ahorros, no la tarjeta de crédito. Al cargar el extracto, la app compara los movimientos con el resumen del banco y avisa si no cuadran. El saldo incluye la plata de las cajitas, pero no la de los CDT.
 
 Los rendimientos se agregan como un depósito al cierre del mes. Las compras reembolsadas no cuentan como gasto ni ingreso. Abrir o retirar un CDT cuenta como traslado.
+
+### Navy Federal
+Un solo PDF trae varias cuentas, como Checking, Savings y Money Market. La app las separa, cada una con su saldo y su hoja en el Excel, y revisa que cuadren. Si una cuenta no se movió, aparece una fila "Sin movimientos" con su saldo.
+
+El periodo puede cruzar dos meses. En Movimientos se guarda en el mes en que termina el extracto, y en Inicio cada movimiento cuenta en el mes de su fecha.
 
 ## Las pantallas
 El menú está abajo.
@@ -50,7 +55,7 @@ El selector **Mes** muestra el balance de un mes aparte del total.
 | Depósitos | Plata que entró |
 | Saldo | Lo que queda después de ese movimiento. Con * es solo el acumulado del mes, porque el extracto no trae saldo |
 | Observaciones | Explicación del movimiento. La app la llena con tus reglas y puedes cambiarla escribiendo encima |
-| Banco | Banco del extracto |
+| Banco | Banco o cuenta del extracto |
 
 La app ya reconoce la luz (FPL y Enel), el préstamo, el HOA, el cargo de servicio y comercios comunes de transporte, comida, domicilios, mercado, farmacia, suscripciones y compras en línea. Si creas una regla para ese texto, se usa la tuya.
 

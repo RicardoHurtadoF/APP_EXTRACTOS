@@ -254,8 +254,8 @@ const AUTO=[[/fpl|\benel\b/i,'Luz','Pago Luz'],[/loan payment/i,'Préstamo','Pag
  [/exito|carulla|jumbo|olimpica|tiendas d1|\bara\b|makro/i,'Mercado'],[/farmatodo|drogueria|cruz verde|farmacia/i,'Farmacia'],
  [/pago a (claro|movistar|tigo|wom|etb)/i,'Celular e internet'],[/anthropic|claude|openai|google \*|netflix|spotify|disney|apple\.com|youtube/i,'Suscripciones'],
  [/temu|eneba|amazon|mercado ?libre|shein|steam/i,'Compras en línea'],[/barber|peluquer/i,'Cuidado personal'],[/univ/i,'Universidad'],[/^enviaste a/i,'Envíos a personas'],[/4x1000|costos por retiro/i,'Cargos del banco']];
-const auto=m=>m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b/i.test(m.desc)?['','Traslado','Retiro de CDT']:null;
-const obs=m=>{if(m.obs!=null)return m.obs;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^rendimiento/i.test(m.desc)?'Rendimientos':'Depósito'):''};
+const auto=m=>/^transfer (to|from) (shares|savings|checking|mmsa|money market)/i.test(m.desc)?['','Traslado','Traslado entre cuentas']:m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b/i.test(m.desc)?['','Traslado','Retiro de CDT']:null;
+const obs=m=>{if(m.obs!=null)return m.obs;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^(rendimiento|dividend)/i.test(m.desc)?'Rendimientos':'Depósito'):''};
 const clas=m=>{const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k)));return{...m,cat:r?r.c:auto(m)?auto(m)[1]:'Sin categoría',prop:r&&r.p?r.p:'Sin propiedad'}};
 
 function deFilas(rows,banco){
@@ -335,12 +335,38 @@ function deNu(lineas,banco){
  }
  return out;
 }
+function deNavy(lineas,todo){
+ const p=todo.match(/(\d\d)\/(\d\d)\/(\d\d) ?- ?(\d\d)\/(\d\d)\/(\d\d)/);if(!p)return[];
+ const mesFin=+p[4],anioFin=2000+ +p[6],per=`${anioFin}-${p[4]}`,fecha=(m,d)=>`${+m>mesFin?anioFin-1:anioFin}-${m}-${d}`;
+ const n=(x,s)=>+x.replace(/,/g,'')*(s?-1:1),r2=x=>Math.round(x*100)/100,out=[],cuentas=[];let c=null;
+ for(const t of lineas){
+  let x=t.match(/^([A-Za-z][A-Za-z ]+?) ?- ?(\d{10})\b/);
+  if(x){if(!c||c.num!==x[2]){const nom='Navy '+x[1].trim();c={num:x[2],banco:cuentas.some(k=>k.banco===nom)?nom+' '+x[2].slice(-4):nom,movs:[]};cuentas.push(c)}continue}
+  if(!c)continue;
+  x=t.match(/^(\d\d)-(\d\d) (Beginning|Ending) Balance (-?)\$?([\d,]*\.\d\d) ?(-?)$/i);
+  if(x){const v=n(x[5],x[4]||x[6]);if(/^b/i.test(x[3]))c.ini=c.prev=v;else c.fin=v;continue}
+  x=t.match(/^(\d\d)-(\d\d) (.+?) (-?)\$?([\d,]*\.\d\d) ?(-?) (-?)\$?([\d,]*\.\d\d) ?(-?)$/);
+  if(x&&c.prev!=null){const bal=n(x[8],x[7]||x[9]),valor=r2(bal-c.prev);if(Math.abs(Math.abs(valor)-n(x[5]))>.005)c.mal=true;c.prev=bal;c.movs.push({fecha:fecha(x[1],x[2]),desc:x[3],valor,bal})}
+ }
+ const mal=[];
+ for(const k of cuentas){
+  if(k.fin==null)continue;
+  if(k.mal||Math.abs(k.prev-k.fin)>.005)mal.push(k.banco);
+  if(!k.movs.length)k.movs.push({fecha:fecha(p[4],p[5]),desc:'Sin movimientos',valor:0,bal:k.fin});
+  out.push(...k.movs.map(m=>({...m,banco:k.banco,ext:'Navy Federal',saldo:k.fin})));
+ }
+ out.per=per;out.total=out.filter(m=>m.valor).length;
+ out.aviso=` en ${cuentas.length} cuentas`+(mal.length?', no cuadra '+mal.join(' y ')+', revísalo':', cuadra con el extracto');
+ return out;
+}
 async function dePdf(buf,banco){
  const pdf=await pdfjsLib.getDocument({data:buf,password:$('clave').value,isEvalSupported:false}).promise,out=[],escaneadas=[];
  let todo='';for(let p=1;p<=pdf.numPages;p++)todo+=(await (await pdf.getPage(p)).getTextContent()).items.map(i=>i.str).join(' ')+' ';
  detectar(todo);
  const nu=/Nu Colombia|Nu Financiera/.test(todo);
  if(nu&&banco!=='Nu')throw Error('es un extracto de Nu, elige Nu en la lista de bancos');
+ const navy=/navyfederal\.org/i.test(todo);
+ if(navy&&banco!=='Navy Federal')throw Error('es un extracto de Navy Federal, elígelo en la lista de bancos');
  const filasNu=[];
  for(let p=1;p<=pdf.numPages;p++){
   const lines={};
@@ -348,10 +374,11 @@ async function dePdf(buf,banco){
   for(const i of items){const y=Math.round(i.transform[5]/3);(lines[y]??=[]).push(i)}
   for(const y of Object.keys(lines).sort((a,b)=>b-a)){
    const txt=lines[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
-   if(nu)filasNu.push(txt);else deTexto(txt,banco,out);
+   if(nu||navy)filasNu.push(txt);else deTexto(txt,banco,out);
   }
  }
  if(nu)return deNu(filasNu,banco);
+ if(navy)return deNavy(filasNu,todo);
  if(!out.length&&escaneadas.length)return leerImagenes(pdf,escaneadas,banco);
  return out;
 }
@@ -366,10 +393,10 @@ $('files').onchange=async e=>{
    else if(/\.(jpe?g|png|webp)$/i.test(file.name))n=await leerImagenes(null,[],banco,file);
    else{const csv=/\.csv$/i.test(file.name);const wb=XLSX.read(csv?new TextDecoder().decode(buf):buf,{type:csv?'string':'array',cellDates:!csv,raw:csv});n=deFilas(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),banco)}
    const cuantos={};n.forEach(m=>{const k=m.fecha.slice(0,7);cuantos[k]=(cuantos[k]||0)+1});
-   const per=Object.keys(cuantos).sort((a,b)=>cuantos[b]-cuantos[a])[0];
-   if(per&&movs.some(m=>m.banco===banco&&(m.per||m.fecha.slice(0,7))===per)){msg.push(file.name+': no se agregó, ya hay un extracto de '+banco+' de '+nombreMes(per));continue}
+   const per=n.per||Object.keys(cuantos).sort((a,b)=>cuantos[b]-cuantos[a])[0];
+   if(per&&movs.some(m=>(m.ext||m.banco)===banco&&(m.per||m.fecha.slice(0,7))===per)){msg.push(file.name+': no se agregó, ya hay un extracto de '+banco+' de '+nombreMes(per));continue}
    movs.push(...n.map(m=>({...m,per,mon:US?'USD':'COP'})));
-   msg.push(file.name+': '+(n.length?n.length+' movimientos'+(n.aviso||''):'no encontré movimientos, prueba con el Excel o CSV del banco'));
+   msg.push(file.name+': '+(n.length?(n.total??n.length)+' movimientos'+(n.aviso||''):'no encontré movimientos, prueba con el Excel o CSV del banco'));
   }catch(err){msg.push(file.name+': '+(err.name==='PasswordException'?'revisa la clave del PDF':'no se pudo leer, '+err.message))}
  }
  e.target.value='';pinta();$('estado').textContent=msg.join(' · ');
