@@ -75,7 +75,7 @@ Está en la pantalla Preguntar. Suma solo los gastos, con los meses en las colum
 ### Movimientos
 El selector de mes muestra el balance de un mes aparte del total.
 
-El **buscador** encuentra movimientos por nombre, observación, categoría o valor. También puedes filtrar por retiros o depósitos, categoría, cuenta y rango de valor, y arriba sale la suma de lo encontrado. **Quitar filtros** muestra todo otra vez.
+El **buscador** encuentra movimientos por nombre, observación, categoría o valor. También puedes filtrar por retiros o depósitos, categoría, cuenta y rango de valor, y arriba sale la suma de lo encontrado. Puedes marcar varias categorías a la vez, y sale cuánto suma cada una. **Quitar filtros** muestra todo otra vez.
 
 | Columna | Qué significa |
 |---|---|

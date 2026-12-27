@@ -152,6 +152,12 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 .dona{width:180px;height:180px;border-radius:50%;margin:12px auto;-webkit-mask:radial-gradient(transparent 55%,#000 56%);mask:radial-gradient(transparent 55%,#000 56%)}
 details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 0}summary{cursor:pointer;font-weight:600}details p{margin:10px 0}
 .chip{background:var(--tint);border-color:var(--tint);color:var(--ink);padding:7px 14px;font-size:.9rem}
+.multi{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:0;margin:0}
+.multi summary{padding:10px 14px;font-weight:400}
+.multi>div{position:absolute;z-index:5;top:calc(100% + 4px);left:0;width:min(300px,78vw);max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 12px 30px rgba(20,30,90,.2)}
+.multi label{display:flex;gap:10px;align-items:center;padding:8px 4px;cursor:pointer}
+.multi input{width:18px;height:18px;padding:0;accent-color:var(--acc)}
+.multi button{font-size:.9rem;padding:7px 14px;margin-bottom:6px}
 .ojo{background:var(--tint);border-left:4px solid var(--gasto);border-radius:8px;padding:10px 14px}
 .ley{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .ley i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px}
@@ -212,7 +218,7 @@ details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 
 <h2>Movimientos</h2>
 <p>Revisa que coincidan con el extracto. Puedes escribir en Observaciones y cambiar la Categoría. El saldo con * es el acumulado del mes, porque el extracto no trae saldo. Toca Cambiar columna si un retiro aparece como depósito.</p>
 <div class="r"><input id="bus" type="search" placeholder="Buscar por nombre, observación o valor" aria-label="Buscar movimientos" style="flex:1;min-width:14em"></div>
-<div class="r"><select id="mes" aria-label="Mes"></select><select id="fTipo" aria-label="Tipo"><option value="">Retiros y depósitos</option><option value="r">Solo retiros</option><option value="d">Solo depósitos</option></select><select id="fCat" aria-label="Categoría"></select><select id="fBan" aria-label="Cuenta"></select></div>
+<div class="r"><select id="mes" aria-label="Mes"></select><select id="fTipo" aria-label="Tipo"><option value="">Retiros y depósitos</option><option value="r">Solo retiros</option><option value="d">Solo depósitos</option></select><details id="fCat" class="multi"><summary>Todas las categorías</summary><div><button type="button" id="fCatNada">Quitar selección</button><div id="fCatL"></div></div></details><select id="fBan" aria-label="Cuenta"></select></div>
 <div class="r"><input id="fMin" type="number" min="0" placeholder="Valor desde" aria-label="Valor desde" style="width:9em"><input id="fMax" type="number" min="0" placeholder="Valor hasta" aria-label="Valor hasta" style="width:9em"><button id="fLimpia">Quitar filtros</button><button id="fExcel">Descargar esto en Excel</button><button id="bMes" hidden>Borrar este mes</button></div>
 <div id="res"></div>
 <div class="s"><table id="mov"></table></div>
@@ -752,20 +758,26 @@ function patrimonio(){
  +(viejas?'<p>Las cuentas sin extracto reciente usan su último saldo conocido. Súbelas al mismo mes para que el total sea exacto.</p>':'')
  +(partes&&ks.length>1?'<p>Cada cuenta entra en la línea desde su primer extracto, así que un salto puede ser una cuenta que se sumó y no plata nueva.</p>':'')+aviso;
 }
-let enPantalla=[];
+let enPantalla=[],catSel=new Set(),catHay='';
+function listaCats(xs){
+ for(const c of catSel)if(!xs.includes(c))catSel.delete(c);
+ if(xs.join('|')!==catHay){catHay=xs.join('|');$('fCatL').innerHTML=xs.map(c=>`<label><input type="checkbox" value="${esc(c)}"> ${esc(c)}</label>`).join('')}
+ $('fCatL').querySelectorAll('input').forEach(i=>i.checked=catSel.has(i.value));
+ $('fCat').querySelector('summary').textContent=!catSel.size?'Todas las categorías':catSel.size===1?[...catSel][0]:catSel.size+' categorías';
+}
 function movimientos(){
  const bal=saldos();
  const per=m=>m.per||m.fecha.slice(0,7),ps=[...new Set(movs.map(per))].sort().reverse();
  const sel=ps.includes($('mes').value)?$('mes').value:'';
  $('mes').innerHTML='<option value="">Todos los meses</option>'+ps.map(k=>`<option value="${k}">${nombreMes(k)}</option>`).join('');
  $('mes').value=sel;
- opciones('fCat','Todas las categorías',[...new Set(movs.map(m=>clas(m).cat))].sort());opciones('fBan','Todas las cuentas',[...new Set(movs.map(m=>m.banco))].sort());
- const pal=norm($('bus').value).split(/\s+/).filter(Boolean),F={t:$('fTipo').value,c:$('fCat').value,b:$('fBan').value,mi:+$('fMin').value||0,ma:+$('fMax').value||Infinity},filtra=pal.length||F.t||F.c||F.b||F.mi||F.ma<Infinity;
- const pasa=m=>{const a=Math.abs(m.valor);if(F.t&&(F.t==='r'?m.valor>=0:m.valor<=0)||F.b&&m.banco!==F.b||a<F.mi||a>F.ma)return false;const c=clas(m);if(F.c&&c.cat!==F.c)return false;const t=norm([m.desc,obs(m),c.cat,c.prop,m.banco,dia(m.fecha),plata(a,mon(m)),a].join(' '));return pal.every(p=>t.includes(p))};
+ listaCats([...new Set(movs.map(m=>clas(m).cat))].sort((a,b)=>a.localeCompare(b)));opciones('fBan','Todas las cuentas',[...new Set(movs.map(m=>m.banco))].sort());
+ const pal=norm($('bus').value).split(/\s+/).filter(Boolean),F={t:$('fTipo').value,c:catSel.size,b:$('fBan').value,mi:+$('fMin').value||0,ma:+$('fMax').value||Infinity},filtra=pal.length||F.t||F.c||F.b||F.mi||F.ma<Infinity;
+ const pasa=m=>{const a=Math.abs(m.valor);if(F.t&&(F.t==='r'?m.valor>=0:m.valor<=0)||F.b&&m.banco!==F.b||a<F.mi||a>F.ma)return false;const c=clas(m);if(F.c&&!catSel.has(c.cat))return false;const t=norm([m.desc,obs(m),c.cat,c.prop,m.banco,dia(m.fecha),plata(a,mon(m)),a].join(' '));return pal.every(p=>t.includes(p))};
  const lista=movs.map((m,i)=>[m,i]).filter(([m])=>(!sel||per(m)===sel)&&(!filtra||pasa(m))).sort((a,b)=>a[0].fecha.localeCompare(b[0].fecha));
  const suma=(a,c)=>{const x=a.filter(m=>mon(m)===c),d=x.reduce((s,m)=>s-Math.min(m.valor,0),0),h=x.reduce((s,m)=>s+Math.max(m.valor,0),0);return x.length?`retiros ${plata(d,c)}, depósitos ${plata(h,c)}, balance <b>${plata(h-d,c)}</b>`:''};
  let res='';
- if(filtra){res=`<p><b>${lista.length}</b> ${lista.length===1?'movimiento encontrado':'movimientos encontrados'}${sel?' en '+nombreMes(sel):''}</p>`;for(const c of['COP','USD']){const x=suma(lista.map(y=>y[0]),c);if(x)res+=`<p>${c==='COP'?'En pesos':'En dólares'}, ${x}</p>`}}
+ if(filtra){res=`<p><b>${lista.length}</b> ${lista.length===1?'movimiento encontrado':'movimientos encontrados'}${sel?' en '+nombreMes(sel):''}</p>`;for(const c of['COP','USD']){const x=suma(lista.map(y=>y[0]),c);if(x){res+=`<p>${c==='COP'?'En pesos':'En dólares'}, ${x}</p>`;if(catSel.size>1)res+='<p>'+[...catSel].sort((a,b)=>a.localeCompare(b)).map(k=>{const z=lista.map(y=>y[0]).filter(m=>mon(m)===c&&clas(m).cat===k),d=z.reduce((s,m)=>s-Math.min(m.valor,0),0),h=z.reduce((s,m)=>s+Math.max(m.valor,0),0);return z.length?`${esc(k)}, ${[d?'retiros '+plata(d,c):'',h?'depósitos '+plata(h,c):''].filter(Boolean).join(' y ')||plata(0,c)}`:''}).filter(Boolean).join('<br>')+'</p>'}}}
  else for(const c of['COP','USD']){
   if(sel&&suma(lista.map(x=>x[0]),c))res+=`<p>${nombreMes(sel)}, ${suma(lista.map(x=>x[0]),c)}</p>`;
   if(suma(movs,c))res+=`<p>Total de todos los meses, ${suma(movs,c)}</p>`;
@@ -800,7 +812,12 @@ function extra(){
 document.onchange=e=>{const t=e.target;if(t.dataset.c){movs[t.dataset.c].catm=t.value;pinta();if($('resp').innerHTML)$('ask').onclick()}if(t.dataset.o){movs[t.dataset.o].obs=t.value.trim()||undefined;pinta()}if(t.dataset.k){cfg.pares[t.dataset.k]=t.value;pinta()}};
 $('ver').onchange=pinta;
 $('periodo').onchange=pinta;
-for(const k of['mes','fTipo','fCat','fBan'])$(k).onchange=movimientos;
+for(const k of['mes','fTipo','fBan'])$(k).onchange=movimientos;
+$('fCatL').onchange=e=>{e.stopPropagation();e.target.checked?catSel.add(e.target.value):catSel.delete(e.target.value);movimientos()};
+$('fCat').ontoggle=()=>{const d=$('fCat').lastElementChild;d.style.left='0';const r=d.getBoundingClientRect(),x=r.right-innerWidth+16;if($('fCat').open&&x>0)d.style.left=-Math.min(x,r.left-8)+'px'};
+$('fCatNada').onclick=()=>{catSel.clear();movimientos()};
+document.addEventListener('click',e=>{if(!e.target.closest('#fCat'))$('fCat').open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('fCat').open){$('fCat').open=false;$('fCat').querySelector('summary').focus()}});
 for(const k of['bus','fMin','fMax'])$(k).oninput=movimientos;
 $('bMes').onclick=()=>{const b=$('bMes'),k=$('mes').value,c=$('fBan').value;if(!k)return;if(!b.dataset.ok){b.dataset.ok='1';b.textContent='Toca otra vez para borrar';return}movs=movs.filter(m=>perDe(m)!==k||(c&&m.banco!==c));$('mes').value='';pinta()};
 $('fExcel').onclick=async()=>{
@@ -814,13 +831,13 @@ $('fExcel').onclick=async()=>{
    hoja(wb,n,[['Fecha','Novedad','Retiros','Depósitos','Saldo','Observaciones','Categoría','Banco'],...y.map(m=>[new Date(m.fecha+'T00:00:00Z'),m.desc,m.valor<0?-m.valor:null,m.valor>0?m.valor:null,bal.get(m).v,obs(m),clas(m).cat,m.banco]),[null,'Total',s(-1),s(1),null,null,null,null]],[11,48,16,16,18,30,24,28],1);
    const ws=wb.getWorksheet(n);ws.getRow(ws.rowCount).font={bold:true};ws.autoFilter={from:{row:1,column:1},to:{row:ws.rowCount-1,column:8}};
   }
-  const lim=t=>norm(t).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),nom=['movimientos',$('mes').value,{r:'retiros',d:'depositos'}[$('fTipo').value],$('fCat').value,$('fBan').value,$('bus').value].filter(Boolean).map(lim).filter(Boolean).join('-').slice(0,80);
+  const lim=t=>norm(t).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),nom=['movimientos',$('mes').value,{r:'retiros',d:'depositos'}[$('fTipo').value],catSel.size>3?catSel.size+' categorias':[...catSel].join(' '),$('fBan').value,$('bus').value].filter(Boolean).map(lim).filter(Boolean).join('-').slice(0,80);
   const data=new Blob([await wb.xlsx.writeBuffer()]),filename=nom+'.xlsx';
   if(dl)await dl.save({filename,data});
   else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}
  }catch(e){avisa('No se pudo descargar')}
 };
-$('fLimpia').onclick=()=>{for(const k of['bus','mes','fTipo','fCat','fBan','fMin','fMax'])$(k).value='';movimientos()};
+$('fLimpia').onclick=()=>{catSel.clear();for(const k of['bus','mes','fTipo','fBan','fMin','fMax'])$(k).value='';movimientos()};
 for(const k of['cmA','cmB'])$(k).onchange=()=>{cfg.cmp=1;comparar()};
 $('dolar').oninput=e=>{cfg.dolar=+e.target.value||0;patrimonio()};
 $('dolar').onchange=pinta;
