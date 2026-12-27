@@ -195,7 +195,8 @@ details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 
 
 <section>
 <h2>Preguntar</h2>
-<div class="r"><input id="q" placeholder="10% de luz y mortgage en 2026" style="flex:1"><button id="ask">Consultar</button></div>
+<div class="r"><input id="q" placeholder="Ej. cuándo pagó cada inquilino en 2026" style="flex:1"><button id="ask">Consultar</button></div>
+<p>También puedes escribir el nombre de una persona, "10% de luz y mortgage" o "cuánto gasté en mercado en septiembre".</p>
 <div id="resp"></div>
 </section>
 
@@ -610,9 +611,17 @@ $('fila').onchange=pinta;
 let seguro=false;
 $('borrar').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Toca otra vez para borrar';return}movs=[];seguro=false;e.target.textContent='Borrar movimientos';pinta()};
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const SIN={'abono a capital':['abono a capital','capital','princ pmt'],luz:['luz','enel','fpl','electric','energia'],mortgage:['mortgage','hipoteca','prestamo','loan payment'],hoa:['hoa','homeowne','administracion'],agua:['agua','water','acueducto'],gas:['gas','vanti'],internet:['internet','etb','comcast','xfinity']};
+const SIN={arriendo:['arriendo','arriendos','arrendatario','arrendatarios','inquilino','inquilinos','rent','renta'],'abono a capital':['abono a capital','capital','princ pmt'],luz:['luz','enel','fpl','electric','energia'],mortgage:['mortgage','hipoteca','prestamo','loan payment'],hoa:['hoa','homeowne','administracion'],agua:['agua','water','acueducto'],gas:['gas','vanti'],internet:['internet','etb','comcast','xfinity']};
 const palabra=(t,w)=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])').test(t);
-const VACIAS='cuanto cuanta gaste pague llevo mis gasto gastos gastado gastaron pago pagos pagado total por ciento porcentaje de del la el los las en y se es eso mes ano fue que con para propiedad casa apto dime cual ahorro'.split(' ');
+const VACIAS='cuando cada uno una pagaron paga pagan quien quienes fecha fechas dia dias recibi recibio recibimos recibido entro llego deposito depositos ingreso ingresos mitad ha han hizo hicieron por favor cuanto cuanta gaste pague llevo mis gasto gastos gastado gastaron pago pagos pagado total por ciento porcentaje de del la el los las en y se es eso mes ano fue que con para propiedad casa apto dime cual ahorro'.split(' ');
+// quién hizo el depósito, según la observación escrita a mano o el nombre que trae el banco
+const quien=m=>{const t=m.obs?m.obs.replace(/^(pago )?(de )?(arriendo|renta)( recibido)?( de)?\s*/i,''):m.desc.split(/\/| REF\b/i)[0].replace(/^(AC-|ZELLE|FROM|PAYMENT|DEPOSIT|ACH|P2P|WIRE|IN)\b[ -]*/gi,'').replace(/[^\p{L}' .-]/gu,' ');return t.replace(/\s+/g,' ').trim().toLowerCase().replace(/(^|\s)\p{L}/gu,x=>x.toUpperCase())||'Sin nombre'};
+function porPersona(x,c){
+ const q=[...new Set(x.map(quien))].sort(),ms=[...new Set(x.map(m=>m.fecha.slice(0,7)))].sort();
+ const celda=(k,p)=>x.filter(m=>quien(m)===p&&m.fecha.startsWith(k)).map(m=>`${dia(m.fecha)}<br><b>${plata(m.valor,c)}</b>`).join('<br>')||'No aparece';
+ return`<div class="s"><table><tr><th>Mes</th>${q.map(p=>`<th>${esc(p)}</th>`).join('')}</tr>${ms.map(k=>`<tr><td>${nombreMes(k)}</td>${q.map(p=>`<td>${celda(k,p)}</td>`).join('')}</tr>`).join('')}<tr><td>Total</td>${q.map(p=>`<td><b>${plata(x.filter(m=>quien(m)===p).reduce((s,m)=>s+m.valor,0),c)}</b></td>`).join('')}</tr></table></div>`;
+}
+const listaMov=(x,c)=>`<div class="s"><table>${[...x].sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(m=>`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${plata(Math.abs(m.valor),c)}</td></tr>`).join('')}</table></div>`;
 $('ask').onclick=()=>{
  let q=norm($('q').value);
  const pm=q.match(/(\d+(?:[.,]\d+)?)\s*(%|por ciento)/),pct=pm?+pm[1].replace(',','.'):0;
@@ -622,7 +631,7 @@ $('ask').onclick=()=>{
  const prop=[...new Set(reglas.map(r=>r.p).filter(Boolean))].find(p=>q.includes(norm(p)));
  let r=prop?q.replace(norm(prop),' '):q;
  const temas=[];
- const toma=(n,ws)=>{if(ws.some(w=>palabra(r,w))){temas.push([n,m=>norm(m.cat)===norm(n)||ws.some(w=>palabra(norm(m.desc),w))]);ws.forEach(w=>r=r.replace(w,' '))}};
+ const toma=(n,ws)=>{if(ws.some(w=>palabra(r,w))){temas.push([n,m=>norm(m.cat)===norm(n)||ws.some(w=>palabra(norm(m.desc+(m.valor>0?' '+obs(m):'')),w)),true]);ws.forEach(w=>r=r.replace(w,' '))}};
  [...new Set([...reglas.map(x=>x.c),...AUTO.map(a=>a[1])])].filter(c=>c!=='Traslado').forEach(c=>toma(c,SIN[norm(c)]||[norm(c)]));
  Object.entries(SIN).forEach(([n,ws])=>{if(!temas.some(t=>norm(t[0])===n))toma(n,ws)});
  (r.match(/[a-z]{3,}/g)||[]).filter(w=>!VACIAS.includes(w)&&!MES.includes(w)).forEach(w=>toma(w,[w]));
@@ -633,11 +642,14 @@ $('ask').onclick=()=>{
   if(!base.length)continue;
   if(palabra(q,'ahorro')){const n=base.filter(m=>m.cat!=='Traslado').reduce((s,m)=>s+m.valor,0);h+=`<p>Ahorro, <b>${plata(n,c)}</b></p>`;continue}
   const usados=new Set();
-  for(const[n,f]of temas){
+  const vistos=new Set(),cuando=/\b(cuando|fechas?)\b/.test(q);
+  for(const[n,f,dep]of temas){
+   const y=dep?base.filter(m=>m.valor>0&&f(m)):[],ky=y.map(m=>movs.findIndex(k=>k.fecha===m.fecha&&k.desc===m.desc&&k.valor===m.valor)).join();
+   if(y.length&&!vistos.has(ky)){vistos.add(ky);const t=y.reduce((s,m)=>s+m.valor,0);h+=`<p>Recibido, ${esc(n)}, <b>${plata(t,c)}</b> en ${y.length} ${y.length===1?'depósito':'depósitos'}${pct?`. El ${pct}% es <b>${plata(t*pct/100,c)}</b>`:''}</p>`+(n==='arriendo'||norm(n)==='arriendo'?porPersona(y,c):listaMov(y,c))}
    const x=base.filter(m=>m.valor<0&&f(m));if(!x.length)continue;
    x.forEach(m=>usados.add(m));
    const t=x.reduce((s,m)=>s-m.valor,0);
-   h+=`<p>${esc(n)}, <b>${plata(t,c)}</b> en ${x.length} pagos${pct?`. El ${pct}% es <b>${plata(t*pct/100,c)}</b>`:''}</p>`;
+   h+=`<p>${esc(n)}, <b>${plata(t,c)}</b> en ${x.length} ${x.length===1?'pago':'pagos'}${pct?`. El ${pct}% es <b>${plata(t*pct/100,c)}</b>`:''}</p>`+(cuando?listaMov(x,c):'');
   }
   if(temas.length>1&&usados.size){const t=[...usados].reduce((s,m)=>s-m.valor,0);h+=`<p>Total junto, <b>${plata(t,c)}</b>${pct?`. El ${pct}% es <b>${plata(t*pct/100,c)}</b>`:''}</p>`}
  }

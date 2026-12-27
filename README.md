@@ -59,6 +59,9 @@ Escribe una pregunta con la categoría, la propiedad o una palabra del movimient
 - `cuánto se gastó en luz en 2023`
 - `10% del mortgage`
 - `10% de luz y mortgage en diciembre`
+- `cuándo pagó cada inquilino en 2026`
+
+Para los arriendos sale una tabla con la fecha y el valor que pagó cada persona en cada mes. La app reconoce los depósitos que dicen RENT o arriendo. Si un depósito no lo dice, escribe en Observaciones algo como `Arriendo Juan` y queda en la columna de Juan.
 
 ### Tabla dinámica
 Está en la pantalla Preguntar. Suma solo los gastos, con los meses en las columnas y un total al final. En **Filas** eliges si agrupar por categoría, propiedad o banco. Usa la moneda elegida en Inicio y no cambia con el Periodo.
@@ -105,7 +108,7 @@ En cada depósito en dólares que venga de Colombia, elige el débito sugerido o
 ## Cómo responde las preguntas
 No usa inteligencia artificial y la pregunta no sale de tu computador. La app busca palabras clave en lo que escribes.
 
-Ignora las tildes y las mayúsculas, e identifica el porcentaje, el año, el mes y la propiedad. Luego busca las categorías de tus reglas y algunos sinónimos. Por ejemplo, `luz` también encuentra `FPL` y `Enel`, y `mortgage` encuentra `hipoteca`. Las demás palabras las busca en la descripción de los movimientos. Al final suma los retiros que coinciden y calcula el porcentaje, separando pesos y dólares.
+Ignora las tildes y las mayúsculas, e identifica el porcentaje, el año, el mes y la propiedad. Luego busca las categorías de tus reglas y algunos sinónimos. Por ejemplo, `luz` también encuentra `FPL` y `Enel`, y `mortgage` encuentra `hipoteca`. Las demás palabras las busca en la descripción de los movimientos. Al final suma los retiros y los depósitos que coinciden, por separado, y calcula el porcentaje, separando pesos y dólares.
 
 Por eso no entiende preguntas libres como "¿gasté más que el mes pasado?".
 
