@@ -537,6 +537,29 @@ async function dePdf(buf,banco){
  if(!out.length&&escaneadas.length)return leerImagenes(pdf,escaneadas,banco);
  return out;
 }
+// junta un extracto con lo que ya hay de esa cuenta y mes, sin repetir movimientos
+function unir(n,per){
+ const suma=a=>a.reduce((t,m)=>t+m.valor,0),ult=a=>a.reduce((t,m)=>m.fecha>t?m.fecha:t,''),nuevos=[];
+ let choque=false,rep=0,raro=false;
+ for(const b of new Set(n.map(m=>m.banco))){
+  const x=n.filter(m=>m.banco===b),ya=movs.filter(m=>m.banco===b&&(m.per||m.fecha.slice(0,7))===per);
+  if(!ya.length){nuevos.push(...x);continue}
+  choque=true;
+  const k=m=>m.fecha+'|'+Math.abs(m.valor).toFixed(2),hay={};ya.forEach(m=>hay[k(m)]=(hay[k(m)]||0)+1);
+  const falta=x.filter(m=>{if(!m.valor)return false;if(hay[k(m)]>0){hay[k(m)]--;rep++;return false}return true});
+  if(!falta.length)continue;
+  const sx=x[0].saldo,sy=ya.find(m=>m.saldo!=null)?.saldo;
+  if(sx!=null&&sy!=null){
+   // manda el saldo del extracto que termina más tarde, y los dos deben encadenar
+   const fin=ult(x)>=ult(ya)?sx:sy,ini=fin-suma(ya)-suma(falta);
+   if(![sx-suma(x),sy-suma(ya)].some(v=>Math.abs(v-ini)<10))raro=true;
+   ya.forEach(m=>m.saldo=fin);falta.forEach(m=>m.saldo=fin);
+  }
+  nuevos.push(...falta);
+ }
+ const nota=!choque?'':`. Ya había un extracto de ${nombreMes(per)}, así que se agregaron ${nuevos.length} nuevos`+(rep?` y se omitieron ${rep} que ya estaban`:'')+(raro?'. Ojo, los saldos de los dos extractos no encajan, revisa que sean de la misma cuenta y que no falten días':'');
+ return{nuevos,nota,repetido:choque&&!nuevos.length};
+}
 $('files').onchange=async e=>{
  const msg=[];
  for(const file of e.target.files){
@@ -549,9 +572,10 @@ $('files').onchange=async e=>{
    else{const csv=/\.csv$/i.test(file.name);const wb=XLSX.read(csv?new TextDecoder().decode(buf):buf,{type:csv?'string':'array',cellDates:!csv,raw:csv});n=deFilas(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),banco)}
    const cuantos={};n.forEach(m=>{const k=m.fecha.slice(0,7);cuantos[k]=(cuantos[k]||0)+1});
    const per=n.per||Object.keys(cuantos).sort((a,b)=>cuantos[b]-cuantos[a])[0];
-   if(per&&movs.some(m=>n.some(x=>x.banco===m.banco)&&(m.per||m.fecha.slice(0,7))===per)){msg.push(file.name+': no se agregó, ya hay un extracto de '+banco+' de '+nombreMes(per));continue}
-   movs.push(...n.map(m=>({...m,per,mon:m.mon||(US?'USD':'COP')})));
-   msg.push(file.name+': '+(n.length?(n.total??n.length)+' movimientos'+(n.aviso||''):'no encontré movimientos, prueba con el Excel o CSV del banco'));
+   const u=unir(n,per);
+   if(u.repetido){msg.push(file.name+': no se agregó, sus movimientos de '+nombreMes(per)+' ya estaban cargados');continue}
+   movs.push(...u.nuevos.map(m=>({...m,per,mon:m.mon||(US?'USD':'COP')})));
+   msg.push(file.name+': '+(n.length?(n.total??n.length)+' movimientos'+(n.aviso||'')+u.nota:'no encontré movimientos, prueba con el Excel o CSV del banco'));
   }catch(err){msg.push(file.name+': '+(err.name==='PasswordException'?'revisa la clave del PDF':(/^es un/.test(err.message)?'':'no se pudo leer, ')+err.message))}
  }
  e.target.value='';pinta();$('estado').textContent=msg.join(' · ');
