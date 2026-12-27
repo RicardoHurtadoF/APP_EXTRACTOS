@@ -54,14 +54,29 @@ Muestra el **balance total**, que es lo que entró menos lo que salió. En **Per
 **Patrimonio total** suma el último saldo de cada cuenta y resta lo que se debe en las tarjetas. Si escribes a cuánto está el dólar, junta pesos y dólares en un solo valor. No incluye propiedades, préstamos, CDT ni otras inversiones.
 
 ### Preguntar
-Escribe una pregunta con la categoría, la propiedad o una palabra del movimiento. Puedes agregar mes, año y porcentaje.
+Escribes qué quieres saber y la app suma los movimientos por ti. Solo responde sobre los meses que hayas cargado en Inicio.
 
-- `cuánto se gastó en luz en 2023`
-- `10% del mortgage`
-- `10% de luz y mortgage en diciembre`
-- `cuándo pagó cada inquilino en 2026`
+**La forma más fácil** es tocar un botón. Hay uno por cada concepto que aparece en tus extractos, como Arriendo, Préstamo o Luz. Sale el total y la lista de pagos, sin escribir nada.
 
-Debajo hay un botón por cada concepto que aparece en tus extractos, como Arriendo, Préstamo o HOA. Al tocarlo sale el total y la lista de pagos.
+**Si quieres escribir**, pon la palabra de lo que buscas y pulsa **Consultar**. No tiene que ser una frase perfecta, ni importan las mayúsculas ni las tildes.
+
+| Quiero saber | Escribo |
+|---|---|
+| Cuánto se fue en luz | `cuánto se gastó en luz` |
+| Lo mismo, pero de un mes | `luz en septiembre de 2026` |
+| Lo mismo, pero de un año | `luz en 2026` |
+| Varias cosas juntas | `luz y préstamo` |
+| La parte que le toca a alguien | `50% de luz y préstamo` |
+| Cuánto se fue en un comercio | `uber` |
+| Cuánto pagó una persona | `cuánto pagó Juan` |
+| Las fechas del arriendo | `cuándo pagó cada inquilino` |
+| Todo lo que se gastó | `cuánto se gastó en total` |
+
+**Cómo leer la respuesta.** "Recibido" es plata que entró y lo demás es plata que salió. Los pesos llevan $ y los dólares US$, y nunca se suman entre sí. Al tocar **Ver los pagos** sale cada uno con su fecha.
+
+**Si dice que no encontró pagos**, busca el pago en Movimientos y mira con qué nombre lo escribió el banco. Pregunta con esa palabra, o crea una regla para ponerle un nombre fácil.
+
+**Lo que no entiende.** No es una inteligencia artificial, solo busca palabras y suma. No responde cosas como "¿gasté mucho?". Para comparar dos meses usa **Comparar meses**, en Inicio.
 
 **Depósitos** muestra la plata que se puso en las cuentas, con el total de cada banco y la fecha de cada depósito. No incluye arriendos, envíos desde Colombia, rendimientos, reembolsos ni traslados.
 

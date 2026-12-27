@@ -152,6 +152,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 .dona{width:180px;height:180px;border-radius:50%;margin:12px auto;-webkit-mask:radial-gradient(transparent 55%,#000 56%);mask:radial-gradient(transparent 55%,#000 56%)}
 details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 0}summary{cursor:pointer;font-weight:600}details p{margin:10px 0}
 .chip{background:var(--tint);border-color:var(--tint);color:var(--ink);padding:7px 14px;font-size:.9rem}
+details .chip{background:var(--card);border-color:var(--line)}
 .multi{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:0;margin:0}
 .multi summary{padding:10px 14px;font-weight:400}
 .multi>div{position:absolute;z-index:5;top:calc(100% + 4px);left:0;width:min(300px,78vw);max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 12px 30px rgba(20,30,90,.2)}
@@ -204,7 +205,19 @@ details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 
 <section>
 <h2>Preguntar</h2>
 <div class="r"><input id="q" placeholder="Ej. cuándo pagó cada inquilino en 2026" style="flex:1"><button id="ask">Consultar</button></div>
-<p>También puedes escribir el nombre de una persona, "10% de luz y mortgage" o "cuánto gasté en mercado en septiembre".</p>
+<p>Escribe qué quieres saber y la app suma los movimientos por ti. También puedes tocar uno de los botones de abajo.</p>
+<details><summary>Cómo preguntar, paso a paso</summary>
+<p><b>Antes de empezar.</b> Sube los extractos en Inicio. La app solo puede responder sobre los meses que hayas cargado.</p>
+<p><b>La forma más fácil.</b> Toca un botón, como Arriendo o Luz. Sale el total y la lista de pagos, sin escribir nada.</p>
+<p><b>Si quieres escribir.</b> Pon la palabra de lo que buscas y pulsa Consultar. No tienes que escribir una frase perfecta, ni importan las mayúsculas ni las tildes. Toca un ejemplo para probarlo.</p>
+<div class="r"><button class="chip" data-q="cuánto se gastó en luz">cuánto se gastó en luz</button><button class="chip" data-q="luz y préstamo">luz y préstamo</button><button class="chip" data-q="10% del préstamo">10% del préstamo</button><button class="chip" data-q="cuándo pagó cada inquilino">cuándo pagó cada inquilino</button><button class="chip" data-q="cuánto se gastó en total">cuánto se gastó en total</button></div>
+<p><b>Un mes o un año.</b> Agrégalo al final, como "luz en septiembre" o "luz en septiembre de 2026". Si no pones fecha, suma todo lo que has cargado.</p>
+<p><b>Una persona o un comercio.</b> Escribe el nombre como sale en Movimientos, por ejemplo "uber" o "cuánto pagó Juan".</p>
+<p><b>Un porcentaje.</b> Escribe el número con el signo, como "50% de luz y préstamo". Sirve para saber cuánto le toca a cada uno.</p>
+<p><b>Cómo leer la respuesta.</b> "Recibido" es plata que entró. Lo demás es plata que salió. Los pesos llevan $ y los dólares US$, y nunca se suman entre sí. Toca "Ver los pagos" para ver cada uno con su fecha.</p>
+<p><b>Si dice que no encontró pagos.</b> Busca el pago en Movimientos y mira con qué nombre lo escribió el banco. Pregunta con esa palabra, o crea una regla en Más para ponerle un nombre fácil.</p>
+<p><b>Lo que no entiende.</b> No es una inteligencia artificial, solo busca palabras y suma. No responde cosas como "¿gasté mucho?" o "¿cuánto voy a gastar?". Para comparar dos meses usa Comparar meses, en Inicio.</p>
+</details>
 <div class="r" id="chips"></div>
 <div id="resp"></div>
 </section>
@@ -622,7 +635,7 @@ function pinta(){
  $('piv').innerHTML=movs.length?tabla().map((r,i)=>'<tr>'+r.map((c,j)=>`<t${i?'d':'h'} class="${j?'n':''}">${typeof c==='number'?plata(c):esc(c)}</t${i?'d':'h'}>`).join('')+'</tr>').join(''):'<tr><td>Sube un extracto para ver la tabla.</td></tr>';
  movimientos();
 }
-document.onclick=e=>{const d=e.target.dataset;if(d.q){$('q').value=d.q;$('ask').onclick()}if(d.r){reglas.splice(d.r,1);pinta()}if(d.s){movs[d.s].valor*=-1;pinta()}};
+document.onclick=e=>{const d=e.target.dataset;if(d.q){$('q').value=d.q;$('ask').onclick();const g=e.target.closest('details');if(g)g.open=false}if(d.r){reglas.splice(d.r,1);pinta()}if(d.s){movs[d.s].valor*=-1;pinta()}};
 $('add').onclick=()=>{const k=$('rk').value.trim(),c=$('rc').value.trim();if(!k||!c)return;reglas.push({k,c,p:$('rp').value.trim()});$('rk').value='';pinta()};
 $('fila').onchange=pinta;
 let seguro=false;
@@ -646,6 +659,8 @@ function porCuenta(x,c){
 }
 const listaMov=(x,c)=>`<div class="s"><table>${[...x].sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(m=>`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${plata(Math.abs(m.valor),c)}</td>${m.valor>0?`<td>${elige(movs[m._i],m._i)}</td>`:''}</tr>`).join('')}</table></div>`;
 $('ask').onclick=()=>{
+ if(!movs.length){$('resp').textContent='Todavía no hay movimientos. Ve a Inicio y sube tus extractos.';return}
+ if(!$('q').value.trim()){$('resp').textContent='Escribe qué quieres saber, por ejemplo luz en 2026.';return}
  let q=norm($('q').value);
  const pm=q.match(/(\d+(?:[.,]\d+)?)\s*(%|por ciento)/),pct=pm?+pm[1].replace(',','.'):0;
  if(pm)q=q.replace(pm[0],' ');
