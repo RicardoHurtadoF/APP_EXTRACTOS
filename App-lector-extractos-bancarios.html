@@ -283,7 +283,8 @@ const AUTO=[[/fpl|\benel\b/i,'Luz','Pago Luz'],[/loan payment/i,'Préstamo','Pag
  [/exito|carulla|jumbo|olimpica|tiendas d1|\bara\b|jeronimo martins|makro|carnes|fruver|pricesmart/i,'Mercado'],[/farmatodo|drogueria|cruz verde|farmacia/i,'Farmacia'],
  [/pago a (claro|movistar|tigo|wom|etb)|comunicacion celular/i,'Celular e internet'],[/anthropic|claude|openai|chatpdf|google \*|netflix|spotify|disney|apple\.com|youtube/i,'Suscripciones'],
  [/temu|eneba|amazon|mercado ?libre|shein|steam/i,'Compras en línea'],[/barber|peluquer/i,'Cuidado personal'],[/univ/i,'Universidad'],[/^enviaste a/i,'Envíos a personas'],[/4x1000|costos por retiro|gravamen|cuota (de )?manejo|cuota de seguro|^interes(es)? (corr|mora|de mora)/i,'Cargos del banco']];
-const auto=m=>m.tras||/^transfer (to|from) (shares|savings|checking|mmsa|money market)/i.test(m.desc)?['','Traslado',typeof m.tras==='string'?m.tras:'Traslado entre cuentas']:pagoCargado(m)?['','Traslado','Pago tarjeta de crédito']:m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b|titulos? de inversi/i.test(m.desc)?['','Traslado','Retiro de inversión']:null;
+const ingreso=m=>/^\s*(pago )?(de )?(arriendo|renta)\b/i.test(m.obs||'')||/\brent\b|arriendo/i.test(m.desc)?['','Arriendo','Arriendo recibido']:/^(rendimiento|dividend)/i.test(m.desc)?['','Rendimientos','Rendimientos']:m.tarj?['','Devoluciones','Devolución']:['','Depósitos','Depósito'];
+const auto=m=>m.tras||/^transfer (to|from) (shares|savings|checking|mmsa|money market)/i.test(m.desc)?['','Traslado',typeof m.tras==='string'?m.tras:'Traslado entre cuentas']:pagoCargado(m)?['','Traslado','Pago tarjeta de crédito']:m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b|titulos? de inversi/i.test(m.desc)?['','Traslado','Retiro de inversión']:m.valor>0?ingreso(m):null;
 const obs=m=>{if(m.obs!=null)return m.obs;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^(rendimiento|dividend)/i.test(m.desc)?'Rendimientos':/\brent\b|arriendo/i.test(m.desc)?'Arriendo recibido':'Depósito'):''};
 const clas=m=>{const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k)));return{...m,cat:r?r.c:auto(m)?auto(m)[1]:'Sin categoría',prop:r&&r.p?r.p:'Sin propiedad'}};
 
@@ -614,7 +615,7 @@ $('fila').onchange=pinta;
 let seguro=false;
 $('borrar').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Toca otra vez para borrar';return}movs=[];seguro=false;e.target.textContent='Borrar movimientos';pinta()};
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const SIN={arriendo:['arriendo','arriendos','arrendatario','arrendatarios','inquilino','inquilinos','rent','renta'],'abono a capital':['abono a capital','capital','princ pmt'],luz:['luz','enel','fpl','electric','energia'],mortgage:['mortgage','hipoteca','prestamo','loan payment'],hoa:['hoa','homeowne','administracion'],agua:['agua','water','acueducto'],gas:['gas','vanti'],internet:['internet','etb','comcast','xfinity']};
+const SIN={depositos:['deposito','depositos','consignacion','consignaciones'],rendimientos:['rendimiento','rendimientos','dividendo','dividendos'],arriendo:['arriendo','arriendos','arrendatario','arrendatarios','inquilino','inquilinos','rent','renta'],'abono a capital':['abono a capital','capital','princ pmt'],luz:['luz','enel','fpl','electric','energia'],mortgage:['mortgage','hipoteca','prestamo','loan payment'],hoa:['hoa','homeowne','administracion'],agua:['agua','water','acueducto'],gas:['gas','vanti'],internet:['internet','etb','comcast','xfinity']};
 const palabra=(t,w)=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])').test(t);
 const VACIAS='cuando cada uno una pagaron paga pagan quien quienes fecha fechas dia dias recibi recibio recibimos recibido entro llego deposito depositos ingreso ingresos mitad ha han hizo hicieron por favor cuanto cuanta gaste pague llevo mis gasto gastos gastado gastaron pago pagos pagado total por ciento porcentaje de del la el los las en y se es eso mes ano fue que con para propiedad casa apto dime cual ahorro'.split(' ');
 // quién hizo el depósito, según la observación escrita a mano o el nombre que trae el banco
@@ -623,6 +624,10 @@ function porPersona(x,c){
  const q=[...new Set(x.map(quien))].sort(),ms=[...new Set(x.map(m=>m.fecha.slice(0,7)))].sort();
  const celda=(k,p)=>x.filter(m=>quien(m)===p&&m.fecha.startsWith(k)).map(m=>`${dia(m.fecha)}<br><b>${plata(m.valor,c)}</b>`).join('<br>')||'No aparece';
  return`<div class="s"><table><tr><th>Mes</th>${q.map(p=>`<th>${esc(p)}</th>`).join('')}</tr>${ms.map(k=>`<tr><td>${nombreMes(k)}</td>${q.map(p=>`<td>${celda(k,p)}</td>`).join('')}</tr>`).join('')}<tr><td>Total</td>${q.map(p=>`<td><b>${plata(x.filter(m=>quien(m)===p).reduce((s,m)=>s+m.valor,0),c)}</b></td>`).join('')}</tr></table></div>`;
+}
+function porCuenta(x,c){
+ const b=[...new Set(x.map(m=>m.banco))].sort();if(b.length<2)return listaMov(x,c);
+ return b.map(k=>{const y=x.filter(m=>m.banco===k);return`<details open><summary>${esc(k)}, ${plata(y.reduce((s,m)=>s+m.valor,0),c)} en ${y.length} ${y.length===1?'depósito':'depósitos'}</summary>${listaMov(y,c)}</details>`}).join('');
 }
 const listaMov=(x,c)=>`<div class="s"><table>${[...x].sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(m=>`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${plata(Math.abs(m.valor),c)}</td></tr>`).join('')}</table></div>`;
 $('ask').onclick=()=>{
@@ -635,7 +640,7 @@ $('ask').onclick=()=>{
  let r=prop?q.replace(norm(prop),' '):q;
  const temas=[];
  const toma=(n,ws)=>{if(ws.some(w=>palabra(r,w))){temas.push([n,m=>norm(m.cat)===norm(n)||ws.some(w=>palabra(norm(m.desc+(m.valor>0?' '+obs(m):'')),w)),true]);ws.forEach(w=>r=r.replace(w,' '))}};
- [...new Set([...reglas.map(x=>x.c),...AUTO.map(a=>a[1]),'Sin categoría'])].filter(c=>c!=='Traslado').forEach(c=>toma(c,SIN[norm(c)]||[norm(c)]));
+ [...new Set([...reglas.map(x=>x.c),...AUTO.map(a=>a[1]),'Depósitos','Rendimientos','Devoluciones','Sin categoría'])].filter(c=>c!=='Traslado').forEach(c=>toma(c,SIN[norm(c)]||[norm(c)]));
  Object.entries(SIN).forEach(([n,ws])=>{if(!temas.some(t=>norm(t[0])===n))toma(n,ws)});
  (r.match(/[a-z]{3,}/g)||[]).filter(w=>!VACIAS.includes(w)&&!MES.includes(w)).forEach(w=>toma(w,[w]));
  if(!temas.length)temas.push(['todos los gastos',m=>m.cat!=='Traslado']);
@@ -648,7 +653,7 @@ $('ask').onclick=()=>{
   const vistos=new Set(),cuando=/\b(cuando|fechas?)\b/.test(q);
   for(const[n,f,dep]of temas){
    const y=dep?base.filter(m=>m.valor>0&&f(m)):[],ky=y.map(m=>movs.findIndex(k=>k.fecha===m.fecha&&k.desc===m.desc&&k.valor===m.valor)).join();
-   if(y.length&&!vistos.has(ky)){vistos.add(ky);const t=y.reduce((s,m)=>s+m.valor,0);h+=`<p>Recibido, ${esc(n)}, <b>${plata(t,c)}</b> en ${y.length} ${y.length===1?'depósito':'depósitos'}${pct?`. El ${pct}% es <b>${plata(t*pct/100,c)}</b>`:''}</p>`+(n==='arriendo'||norm(n)==='arriendo'?porPersona(y,c):listaMov(y,c))}
+   if(y.length&&!vistos.has(ky)){vistos.add(ky);const t=y.reduce((s,m)=>s+m.valor,0);h+=`<p>Recibido, ${esc(n)}, <b>${plata(t,c)}</b> en ${y.length} ${y.length===1?'depósito':'depósitos'}${pct?`. El ${pct}% es <b>${plata(t*pct/100,c)}</b>`:''}</p>`+(n==='arriendo'||norm(n)==='arriendo'?porPersona(y,c):porCuenta(y,c))}
    const x=base.filter(m=>m.valor<0&&f(m));if(!x.length)continue;
    x.forEach(m=>usados.add(m));
    const t=x.reduce((s,m)=>s-m.valor,0);
@@ -722,8 +727,8 @@ function linea(puntos,mo){
 }
 function conceptos(){
  const t={},v=movs.map(clas);v.forEach(m=>{if(m.valor<0&&!m.reem&&m.cat!=='Traslado')t[m.cat]=(t[m.cat]||0)+1});
- const arr=v.some(m=>m.valor>0&&(norm(m.cat)==='arriendo'||/\b(rent|arriendo|renta)\b/.test(norm(m.desc+' '+obs(m)))));
- const xs=Object.keys(t).filter(c=>norm(c)!=='arriendo').sort((a,b)=>(a==='Sin categoría')-(b==='Sin categoría')||t[b]-t[a]);if(arr||t.Arriendo)xs.unshift('Arriendo');
+ const e={};v.forEach(m=>{if(m.valor>0&&!m.reem&&m.cat!=='Traslado')e[m.cat]=(e[m.cat]||0)+1});
+ const pri=['Arriendo','Depósitos','Rendimientos'],xs=[...pri.filter(c=>e[c]||t[c]),...Object.keys({...t,...e}).filter(c=>!pri.includes(c)).sort((a,b)=>(a==='Sin categoría')-(b==='Sin categoría')||(t[b]||0)-(t[a]||0))];
  $('chips').innerHTML=xs.map(c=>`<button class="chip" data-q="${esc(c)}">${esc(c)}</button>`).join('');
 }
 function patrimonio(){
