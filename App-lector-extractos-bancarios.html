@@ -210,7 +210,7 @@ details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 
 
 <section>
 <h2>Movimientos</h2>
-<p>Revisa que coincidan con el extracto. Puedes escribir en Observaciones. El saldo con * es el acumulado del mes, porque el extracto no trae saldo. Toca Cambiar columna si un retiro aparece como depósito.</p>
+<p>Revisa que coincidan con el extracto. Puedes escribir en Observaciones y cambiar la Categoría. El saldo con * es el acumulado del mes, porque el extracto no trae saldo. Toca Cambiar columna si un retiro aparece como depósito.</p>
 <div class="r"><input id="bus" type="search" placeholder="Buscar por nombre, observación o valor" aria-label="Buscar movimientos" style="flex:1;min-width:14em"></div>
 <div class="r"><select id="mes" aria-label="Mes"></select><select id="fTipo" aria-label="Tipo"><option value="">Retiros y depósitos</option><option value="r">Solo retiros</option><option value="d">Solo depósitos</option></select><select id="fCat" aria-label="Categoría"></select><select id="fBan" aria-label="Cuenta"></select></div>
 <div class="r"><input id="fMin" type="number" min="0" placeholder="Valor desde" aria-label="Valor desde" style="width:9em"><input id="fMax" type="number" min="0" placeholder="Valor hasta" aria-label="Valor hasta" style="width:9em"><button id="fLimpia">Quitar filtros</button><button id="bMes" hidden>Borrar este mes</button></div>
@@ -283,10 +283,10 @@ const AUTO=[[/fpl|\benel\b/i,'Luz','Pago Luz'],[/loan payment/i,'Préstamo','Pag
  [/exito|carulla|jumbo|olimpica|tiendas d1|\bara\b|jeronimo martins|makro|carnes|fruver|pricesmart/i,'Mercado'],[/farmatodo|drogueria|cruz verde|farmacia/i,'Farmacia'],
  [/pago a (claro|movistar|tigo|wom|etb)|comunicacion celular/i,'Celular e internet'],[/anthropic|claude|openai|chatpdf|google \*|netflix|spotify|disney|apple\.com|youtube/i,'Suscripciones'],
  [/temu|eneba|amazon|mercado ?libre|shein|steam/i,'Compras en línea'],[/barber|peluquer/i,'Cuidado personal'],[/univ/i,'Universidad'],[/^enviaste a/i,'Envíos a personas'],[/4x1000|costos por retiro|gravamen|cuota (de )?manejo|cuota de seguro|^interes(es)? (corr|mora|de mora)/i,'Cargos del banco']];
-const ingreso=m=>/^\s*(pago )?(de )?(arriendo|renta)\b/i.test(m.obs||'')||/\brent\b|arriendo/i.test(m.desc)?['','Arriendo','Arriendo recibido']:/^(rendimiento|dividend)/i.test(m.desc)?['','Rendimientos','Rendimientos']:m.tarj?['','Devoluciones','Devolución']:['','Depósitos','Depósito'];
+const ingreso=m=>/^\s*(pago )?(de )?(arriendo|renta)\b/i.test(m.obs||'')||/\brent\b|arriendo/i.test(m.desc)?['','Arriendo','Arriendo recibido']:/^(rendimiento|dividend)/i.test(m.desc)?['','Rendimientos','Rendimientos']:m.tarj?['','Devoluciones','Devolución']:mon(m)==='USD'&&(cfg.pares[id(m)]>0||/colombia|davivienda/i.test(m.desc+' '+(m.obs||'')))?['','Envíos desde Colombia','Envío desde Colombia']:['','Depósitos','Depósito'];
 const auto=m=>m.tras||/^transfer (to|from) (shares|savings|checking|mmsa|money market)/i.test(m.desc)?['','Traslado',typeof m.tras==='string'?m.tras:'Traslado entre cuentas']:pagoCargado(m)?['','Traslado','Pago tarjeta de crédito']:m.reem?['','Traslado',m.valor<0?'Compra reembolsada':'Reembolso']:m.valor<0?AUTO.find(a=>a[0].test(m.desc)):/\bcdt\b|titulos? de inversi/i.test(m.desc)?['','Traslado','Retiro de inversión']:m.valor>0?ingreso(m):null;
-const obs=m=>{if(m.obs!=null)return m.obs;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^(rendimiento|dividend)/i.test(m.desc)?'Rendimientos':/\brent\b|arriendo/i.test(m.desc)?'Arriendo recibido':'Depósito'):''};
-const clas=m=>{const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k)));return{...m,cat:r?r.c:auto(m)?auto(m)[1]:'Sin categoría',prop:r&&r.p?r.p:'Sin propiedad'}};
+const obs=m=>{if(m.obs!=null)return m.obs;if(m.catm)return m.catm==='Arriendo'&&m.valor>0?'Arriendo recibido':m.catm;const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k))),a=auto(m);return r?(m.valor<0&&norm(r.c)!=='traslado'?'Pago ':'')+r.c+(r.p?', '+r.p:''):a?a[2]||a[1]:m.valor>0?(/^(rendimiento|dividend)/i.test(m.desc)?'Rendimientos':/\brent\b|arriendo/i.test(m.desc)?'Arriendo recibido':'Depósito'):''};
+const clas=m=>{const r=!m.reem&&reglas.find(r=>norm(m.desc).includes(norm(r.k)));return{...m,cat:m.catm?m.catm:r?r.c:auto(m)?auto(m)[1]:'Sin categoría',prop:r&&r.p?r.p:'Sin propiedad'}};
 
 function deFilas(rows,banco){
  const h=rows.findIndex(r=>r.some(c=>/fecha|date/i.test(c))&&r.some(c=>/valor|monto|amount|d[eé]bit|cargo|withdrawal/i.test(c)));
@@ -553,7 +553,7 @@ function unir(n,per){
   // lo que quedó vacío o mal leído se reemplaza por la lectura buena
   const lee=x.some(m=>m.valor),ini0=a=>a.reduce((t,m)=>!t||m.fecha<t?m.fecha:t,'');
   if(lee&&(ya.every(m=>!m.valor)||ya.some(m=>m.mal)&&!x.some(m=>m.mal)&&ini0(x)<=ini0(ya))){
-   x.forEach(m=>{const v=ya.find(k=>k.obs!=null&&k.fecha===m.fecha&&Math.abs(k.valor)===Math.abs(m.valor));if(v)m.obs=v.obs});
+   x.forEach(m=>{const v=ya.find(k=>(k.obs!=null||k.catm)&&k.fecha===m.fecha&&Math.abs(k.valor)===Math.abs(m.valor));if(v){m.obs=v.obs;if(v.catm)m.catm=v.catm}});
    movs=movs.filter(m=>!ya.includes(m));nuevos.push(...x);cambio=true;continue}
   choque=true;
   const k=m=>m.fecha+'|'+Math.abs(m.valor).toFixed(2),hay={};ya.forEach(m=>hay[k(m)]=(hay[k(m)]||0)+1);
@@ -615,7 +615,9 @@ $('fila').onchange=pinta;
 let seguro=false;
 $('borrar').onclick=e=>{if(!seguro){seguro=true;e.target.textContent='Toca otra vez para borrar';return}movs=[];seguro=false;e.target.textContent='Borrar movimientos';pinta()};
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-const SIN={depositos:['deposito','depositos','consignacion','consignaciones'],rendimientos:['rendimiento','rendimientos','dividendo','dividendos'],arriendo:['arriendo','arriendos','arrendatario','arrendatarios','inquilino','inquilinos','rent','renta'],'abono a capital':['abono a capital','capital','princ pmt'],luz:['luz','enel','fpl','electric','energia'],mortgage:['mortgage','hipoteca','prestamo','loan payment'],hoa:['hoa','homeowne','administracion'],agua:['agua','water','acueducto'],gas:['gas','vanti'],internet:['internet','etb','comcast','xfinity']};
+const ENTRA=['Arriendo','Envíos desde Colombia','Depósitos','Rendimientos','Traslado'],SALE=[...new Set([...AUTO.map(a=>a[1]),'Traslado','Sin categoría'])].sort((a,b)=>a.localeCompare(b));
+const elige=(m,i)=>{const c=clas(m).cat,xs=[...new Set([...(m.valor>0?ENTRA:SALE),...reglas.map(r=>r.c),c])];return m.valor?`<select data-c="${i}" aria-label="Categoría">${xs.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('')}</select>`:''};
+const SIN={'envios desde colombia':['envios desde colombia','envio desde colombia','desde colombia','colombia'],depositos:['deposito','depositos','consignacion','consignaciones'],rendimientos:['rendimiento','rendimientos','dividendo','dividendos'],arriendo:['arriendo','arriendos','arrendatario','arrendatarios','inquilino','inquilinos','rent','renta'],'abono a capital':['abono a capital','capital','princ pmt'],luz:['luz','enel','fpl','electric','energia'],mortgage:['mortgage','hipoteca','prestamo','loan payment'],hoa:['hoa','homeowne','administracion'],agua:['agua','water','acueducto'],gas:['gas','vanti'],internet:['internet','etb','comcast','xfinity']};
 const palabra=(t,w)=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])').test(t);
 const VACIAS='cuando cada uno una pagaron paga pagan quien quienes fecha fechas dia dias recibi recibio recibimos recibido entro llego deposito depositos ingreso ingresos mitad ha han hizo hicieron por favor cuanto cuanta gaste pague llevo mis gasto gastos gastado gastaron pago pagos pagado total por ciento porcentaje de del la el los las en y se es eso mes ano fue que con para propiedad casa apto dime cual ahorro'.split(' ');
 // quién hizo el depósito, según la observación escrita a mano o el nombre que trae el banco
@@ -629,18 +631,18 @@ function porCuenta(x,c){
  const b=[...new Set(x.map(m=>m.banco))].sort();if(b.length<2)return listaMov(x,c);
  return b.map(k=>{const y=x.filter(m=>m.banco===k);return`<details open><summary>${esc(k)}, ${plata(y.reduce((s,m)=>s+m.valor,0),c)} en ${y.length} ${y.length===1?'depósito':'depósitos'}</summary>${listaMov(y,c)}</details>`}).join('');
 }
-const listaMov=(x,c)=>`<div class="s"><table>${[...x].sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(m=>`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${plata(Math.abs(m.valor),c)}</td></tr>`).join('')}</table></div>`;
+const listaMov=(x,c)=>`<div class="s"><table>${[...x].sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(m=>`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${plata(Math.abs(m.valor),c)}</td>${m.valor>0?`<td>${elige(movs[m._i],m._i)}</td>`:''}</tr>`).join('')}</table></div>`;
 $('ask').onclick=()=>{
  let q=norm($('q').value);
  const pm=q.match(/(\d+(?:[.,]\d+)?)\s*(%|por ciento)/),pct=pm?+pm[1].replace(',','.'):0;
  if(pm)q=q.replace(pm[0],' ');
  const anio=(q.match(/20\d\d/)||[])[0],mi=MES.findIndex(m=>palabra(q,m));
- const todo=movs.map(clas).filter(m=>!m.reem&&(!anio||m.fecha.startsWith(anio))&&(mi<0||+m.fecha.slice(5,7)===mi+1));
+ const todo=movs.map((m,i)=>({...clas(m),_i:i})).filter(m=>!m.reem&&(!anio||m.fecha.startsWith(anio))&&(mi<0||+m.fecha.slice(5,7)===mi+1));
  const prop=[...new Set(reglas.map(r=>r.p).filter(Boolean))].find(p=>q.includes(norm(p)));
  let r=prop?q.replace(norm(prop),' '):q;
  const temas=[];
  const toma=(n,ws)=>{if(ws.some(w=>palabra(r,w))){temas.push([n,m=>norm(m.cat)===norm(n)||ws.some(w=>palabra(norm(m.desc+(m.valor>0?' '+obs(m):'')),w)),true]);ws.forEach(w=>r=r.replace(w,' '))}};
- [...new Set([...reglas.map(x=>x.c),...AUTO.map(a=>a[1]),'Depósitos','Rendimientos','Devoluciones','Sin categoría'])].filter(c=>c!=='Traslado').forEach(c=>toma(c,SIN[norm(c)]||[norm(c)]));
+ [...new Set([...reglas.map(x=>x.c),...AUTO.map(a=>a[1]),'Envíos desde Colombia','Depósitos','Rendimientos','Devoluciones','Sin categoría'])].filter(c=>c!=='Traslado').forEach(c=>toma(c,SIN[norm(c)]||[norm(c)]));
  Object.entries(SIN).forEach(([n,ws])=>{if(!temas.some(t=>norm(t[0])===n))toma(n,ws)});
  (r.match(/[a-z]{3,}/g)||[]).filter(w=>!VACIAS.includes(w)&&!MES.includes(w)).forEach(w=>toma(w,[w]));
  if(!temas.length)temas.push(['todos los gastos',m=>m.cat!=='Traslado']);
@@ -672,7 +674,7 @@ function meses(c){
  return[...new Set(x.map(m=>m.fecha.slice(0,7)))].sort().map(k=>{const a=x.filter(m=>m.fecha.startsWith(k)),i=a.reduce((s,m)=>s+Math.max(m.valor,0),0),g=a.reduce((s,m)=>s-Math.min(m.valor,0),0);return[k,i,g,i-g]});
 }
 const barra=(t,v,max,color)=>`<div style="display:flex;gap:8px;font-size:.85rem;align-items:center"><span style="width:8em;flex:none">${esc(t)}</span><span style="flex:1"><span style="display:block;height:10px;border-radius:9px;width:${max?v/max*100:0}%;background:${color}"></span></span><span>${plata(v)}</span></div>`;
-const envios=()=>movs.filter(m=>mon(m)==='USD'&&m.valor>0&&cfg.pares[id(m)]>0).map(m=>({m,cop:+cfg.pares[id(m)]}));
+const envios=()=>movs.filter(m=>mon(m)==='USD'&&m.valor>0&&clas(m).cat==='Envíos desde Colombia'&&cfg.pares[id(m)]>0).map(m=>({m,cop:+cfg.pares[id(m)]}));
 const promedio=()=>{const e=envios(),u=e.reduce((s,x)=>s+x.m.valor,0);return u?e.reduce((s,x)=>s+x.cop,0)/u:0};
 function dona(cats){
  const col=['#3451d1','#0e9fa8','#d6336c','#f08c00','#7048e8','#2f9e44','#868e96'];
@@ -728,7 +730,7 @@ function linea(puntos,mo){
 function conceptos(){
  const t={},v=movs.map(clas);v.forEach(m=>{if(m.valor<0&&!m.reem&&m.cat!=='Traslado')t[m.cat]=(t[m.cat]||0)+1});
  const e={};v.forEach(m=>{if(m.valor>0&&!m.reem&&m.cat!=='Traslado')e[m.cat]=(e[m.cat]||0)+1});
- const pri=['Arriendo','Depósitos','Rendimientos'],xs=[...pri.filter(c=>e[c]||t[c]),...Object.keys({...t,...e}).filter(c=>!pri.includes(c)).sort((a,b)=>(a==='Sin categoría')-(b==='Sin categoría')||(t[b]||0)-(t[a]||0))];
+ const pri=['Arriendo','Envíos desde Colombia','Depósitos','Rendimientos'],xs=[...pri.filter(c=>e[c]||t[c]),...Object.keys({...t,...e}).filter(c=>!pri.includes(c)).sort((a,b)=>(a==='Sin categoría')-(b==='Sin categoría')||(t[b]||0)-(t[a]||0))];
  $('chips').innerHTML=xs.map(c=>`<button class="chip" data-q="${esc(c)}">${esc(c)}</button>`).join('');
 }
 function patrimonio(){
@@ -773,7 +775,7 @@ function movimientos(){
  if(malos.length)res=`<p class="ojo"><b>No cuadra con el extracto.</b> ${esc(malos.join('. '))}. Vuelve a subirlo o revisa los valores.</p>`+res;
  $('bMes').hidden=!sel;$('bMes').textContent='Borrar '+(sel?nombreMes(sel):'')+(F.b?' de '+F.b:'');$('bMes').dataset.ok='';
  $('res').innerHTML=res;
- $('mov').innerHTML='<tr><th>Fecha</th><th>Novedad</th><th class="n">Retiros</th><th class="n">Depósitos</th><th class="n">Saldo</th><th>Observaciones</th><th>Banco</th><th></th></tr>'+lista.map(([m,i])=>{const v=plata(Math.abs(m.valor),mon(m));return`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${m.valor<0?v:''}</td><td class="n">${m.valor>0?v:''}</td><td class="n">${plata(bal.get(m).v,mon(m))}${bal.get(m).ac?' *':''}</td><td><input data-o="${i}" aria-label="Observaciones" value="${esc(obs(m))}" style="width:12em"></td><td>${esc(m.banco)}</td><td><button data-s="${i}">Cambiar columna</button></td></tr>`}).join('')+(filtra&&!lista.length?'<tr><td colspan="8">No hay movimientos con esos filtros.</td></tr>':'');
+ $('mov').innerHTML='<tr><th>Fecha</th><th>Novedad</th><th class="n">Retiros</th><th class="n">Depósitos</th><th class="n">Saldo</th><th>Observaciones</th><th>Categoría</th><th>Banco</th><th></th></tr>'+lista.map(([m,i])=>{const v=plata(Math.abs(m.valor),mon(m));return`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${m.valor<0?v:''}</td><td class="n">${m.valor>0?v:''}</td><td class="n">${plata(bal.get(m).v,mon(m))}${bal.get(m).ac?' *':''}</td><td><input data-o="${i}" aria-label="Observaciones" value="${esc(obs(m))}" style="width:12em"></td><td>${elige(m,i)}</td><td>${esc(m.banco)}</td><td><button data-s="${i}">Cambiar columna</button></td></tr>`}).join('')+(filtra&&!lista.length?'<tr><td colspan="9">No hay movimientos con esos filtros.</td></tr>':'');
 }
 function extra(){
  if(movs.length&&!vista().length){$('ver').value=mon(movs[0]);return pinta()}
@@ -785,7 +787,7 @@ function extra(){
  const cats={};vista().filter(m=>m.valor<0&&m.cat!=='Traslado'&&m.fecha.startsWith(P)).forEach(m=>cats[m.cat]=(cats[m.cat]||0)-m.valor);
  const mc=Math.max(0,...Object.values(cats));
  const E=ms.reduce((t,x)=>t+x[1],0),S=ms.reduce((t,x)=>t+x[2],0);$('graf').innerHTML=ms.length?`<div class="hero">Balance total, ${!P?'todo el periodo':P.length===4?'año '+P:nombreMes(P)}<b>${plata(E-S)}</b>Entraron ${plata(E)} y salieron ${plata(S)}</div>`+ms.map(([k,i,g,a])=>`<p><b>${k}</b>, ahorro ${plata(a)}</p>`+barra('Ingresos',i,max,'var(--acc)')+barra('Gastos',g,max,'var(--gasto)')).join('')+'<h2 style="margin-top:16px">Gastos por categoría</h2>'+dona(cats):'<p>No hay movimientos en esta moneda.</p>';
- const dep=movs.filter(m=>mon(m)==='USD'&&m.valor>0);
+ const dep=movs.filter(m=>mon(m)==='USD'&&m.valor>0&&['Envíos desde Colombia','Depósitos'].includes(clas(m).cat));
  $('env').innerHTML=dep.map(m=>{
   const k=id(m),v=cfg.pares[k]||'';
   const sug=movs.filter(c=>{const d=(new Date(m.fecha)-new Date(c.fecha))/864e5,t=-c.valor/m.valor;return mon(c)==='COP'&&d>=0&&d<=7&&t>2500&&t<6000});
@@ -793,7 +795,7 @@ function extra(){
  const pr=promedio();$('tasa').innerHTML=pr?`<p>Tasa promedio pagada, <b>${plata(pr,'COP')}</b> por dólar.</p>`:'';
 
 }
-document.onchange=e=>{const t=e.target;if(t.dataset.o){movs[t.dataset.o].obs=t.value.trim()||undefined;pinta()}if(t.dataset.k){cfg.pares[t.dataset.k]=t.value;pinta()}};
+document.onchange=e=>{const t=e.target;if(t.dataset.c){movs[t.dataset.c].catm=t.value;pinta();if($('resp').innerHTML)$('ask').onclick()}if(t.dataset.o){movs[t.dataset.o].obs=t.value.trim()||undefined;pinta()}if(t.dataset.k){cfg.pares[t.dataset.k]=t.value;pinta()}};
 $('ver').onchange=pinta;
 $('periodo').onchange=pinta;
 for(const k of['mes','fTipo','fCat','fBan'])$(k).onchange=movimientos;

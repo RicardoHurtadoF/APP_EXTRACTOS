@@ -63,7 +63,9 @@ Escribe una pregunta con la categoría, la propiedad o una palabra del movimient
 
 Debajo hay un botón por cada concepto que aparece en tus extractos, como Arriendo, Préstamo o HOA. Al tocarlo sale el total y la lista de pagos.
 
-**Depósitos** muestra la plata que se puso en las cuentas, con el total de cada banco y la fecha de cada depósito. No incluye arriendos, rendimientos, reembolsos ni traslados.
+**Depósitos** muestra la plata que se puso en las cuentas, con el total de cada banco y la fecha de cada depósito. No incluye arriendos, envíos desde Colombia, rendimientos, reembolsos ni traslados.
+
+**Envíos desde Colombia** reúne los depósitos en dólares que vienen de Colombia. El banco casi nunca lo dice, así que toca **Depósitos** y cambia la categoría de cada uno en la lista. También se reconoce solo si le pusiste los pesos en la pantalla Más.
 
 Para los arriendos sale una tabla con la fecha y el valor que pagó cada persona en cada mes. La app reconoce los depósitos que dicen RENT o arriendo. Si un depósito no lo dice, escribe en Observaciones algo como `Arriendo Juan` y queda en la columna de Juan.
 
@@ -83,6 +85,7 @@ El **buscador** encuentra movimientos por nombre, observación, categoría o val
 | Depósitos | Plata que entró |
 | Saldo | Lo que queda después de ese movimiento. Con * es solo el acumulado del mes, porque el extracto no trae saldo |
 | Observaciones | Explicación del movimiento. La app la llena con tus reglas y puedes cambiarla escribiendo encima |
+| Categoría | Tipo de gasto o ingreso. Puedes cambiarla solo para ese movimiento. Para cambiar todos los que tengan el mismo texto, crea una regla |
 | Banco | Banco o cuenta del extracto |
 
 La app ya reconoce la luz (FPL y Enel), el préstamo, el HOA, el cargo de servicio y comercios comunes de transporte, comida, domicilios, mercado, farmacia, suscripciones y compras en línea. Si creas una regla para ese texto, se usa la tuya.
