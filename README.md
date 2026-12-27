@@ -112,6 +112,8 @@ En cada depósito en dólares que venga de Colombia, elige el débito sugerido o
 ## Excel
 **Descargar Excel** crea una hoja por banco con Fecha, Novedad, Retiros, Depósitos, Saldo y Observaciones. Incluye también las hojas Resumen (la tabla dinámica como valores fijos), Ahorro y Envíos. Trae filtros y la primera fila fija.
 
+Para bajar solo una parte, filtra en **Movimientos** y pulsa **Descargar esto en Excel**. Trae los movimientos que se ven en pantalla, con el total al final y una hoja para pesos y otra para dólares.
+
 ## Cómo responde las preguntas
 No usa inteligencia artificial y la pregunta no sale de tu computador. La app busca palabras clave en lo que escribes.
 
