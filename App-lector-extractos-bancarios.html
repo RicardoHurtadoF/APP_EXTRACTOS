@@ -210,7 +210,7 @@ details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 
 <p>Revisa que coincidan con el extracto. Puedes escribir en Observaciones. El saldo con * es el acumulado del mes, porque el extracto no trae saldo. Toca Cambiar columna si un retiro aparece como depósito.</p>
 <div class="r"><input id="bus" type="search" placeholder="Buscar por nombre, observación o valor" aria-label="Buscar movimientos" style="flex:1;min-width:14em"></div>
 <div class="r"><select id="mes" aria-label="Mes"></select><select id="fTipo" aria-label="Tipo"><option value="">Retiros y depósitos</option><option value="r">Solo retiros</option><option value="d">Solo depósitos</option></select><select id="fCat" aria-label="Categoría"></select><select id="fBan" aria-label="Cuenta"></select></div>
-<div class="r"><input id="fMin" type="number" min="0" placeholder="Valor desde" aria-label="Valor desde" style="width:9em"><input id="fMax" type="number" min="0" placeholder="Valor hasta" aria-label="Valor hasta" style="width:9em"><button id="fLimpia">Quitar filtros</button></div>
+<div class="r"><input id="fMin" type="number" min="0" placeholder="Valor desde" aria-label="Valor desde" style="width:9em"><input id="fMax" type="number" min="0" placeholder="Valor hasta" aria-label="Valor hasta" style="width:9em"><button id="fLimpia">Quitar filtros</button><button id="bMes" hidden>Borrar este mes</button></div>
 <div id="res"></div>
 <div class="s"><table id="mov"></table></div>
 </section>
@@ -405,6 +405,7 @@ function deNavy(lineas,todo){
  for(const k of cuentas){
   if(k.fin==null)continue;
   if(k.mal||Math.abs(k.prev-k.fin)>.005)mal.push(k.banco);
+  if(!k.movs.length&&mal.includes(k.banco))continue;
   if(!k.movs.length)k.movs.push({fecha:fecha(p[4],p[5]),desc:'Sin movimientos',valor:0,bal:k.fin});
   out.push(...k.movs.map(m=>({...m,banco:k.banco,ext:'Navy Federal',saldo:k.fin})));
  }
@@ -436,6 +437,7 @@ function deDavi(lineas,todo){
  for(const k of cuentas){
   const v=k.v,e=k.movs.reduce((s,m)=>s+Math.max(m.valor,0),0),s=k.movs.reduce((s,m)=>s-Math.min(m.valor,0),0),fin=v['nuevo saldo'];
   if(!ok(e,v['mas creditos'])||!ok(s,v['menos debitos'])||!ok(v['saldo anterior']+e-s,fin))mal.push(k.banco);
+  if(!k.movs.length&&mal.includes(k.banco))continue;
   if(!k.movs.length)k.movs.push({fecha:per+'-'+new Date(anio,mes,0).getDate(),desc:'Sin movimientos',valor:0,bal:fin});
   out.push(...k.movs.map(({doc,...m})=>({...m,banco:k.banco,ext:'Davivienda',saldo:fin})));
  }
@@ -540,10 +542,15 @@ async function dePdf(buf,banco){
 // junta un extracto con lo que ya hay de esa cuenta y mes, sin repetir movimientos
 function unir(n,per){
  const suma=a=>a.reduce((t,m)=>t+m.valor,0),ult=a=>a.reduce((t,m)=>m.fecha>t?m.fecha:t,''),nuevos=[];
- let choque=false,rep=0,raro=false;
+ let choque=false,rep=0,raro=false,cambio=false;
  for(const b of new Set(n.map(m=>m.banco))){
   const x=n.filter(m=>m.banco===b),ya=movs.filter(m=>m.banco===b&&(m.per||m.fecha.slice(0,7))===per);
   if(!ya.length){nuevos.push(...x);continue}
+  // lo que quedó vacío o mal leído se reemplaza por la lectura buena
+  const lee=x.some(m=>m.valor),ini0=a=>a.reduce((t,m)=>!t||m.fecha<t?m.fecha:t,'');
+  if(lee&&(ya.every(m=>!m.valor)||ya.some(m=>m.mal)&&!x.some(m=>m.mal)&&ini0(x)<=ini0(ya))){
+   x.forEach(m=>{const v=ya.find(k=>k.obs!=null&&k.fecha===m.fecha&&Math.abs(k.valor)===Math.abs(m.valor));if(v)m.obs=v.obs});
+   movs=movs.filter(m=>!ya.includes(m));nuevos.push(...x);cambio=true;continue}
   choque=true;
   const k=m=>m.fecha+'|'+Math.abs(m.valor).toFixed(2),hay={};ya.forEach(m=>hay[k(m)]=(hay[k(m)]||0)+1);
   const falta=x.filter(m=>{if(!m.valor)return false;if(hay[k(m)]>0){hay[k(m)]--;rep++;return false}return true});
@@ -557,7 +564,7 @@ function unir(n,per){
   }
   nuevos.push(...falta);
  }
- const nota=!choque?'':`. Ya había un extracto de ${nombreMes(per)}, así que se agregaron ${nuevos.length} nuevos`+(rep?` y se omitieron ${rep} que ya estaban`:'')+(raro?'. Ojo, los saldos de los dos extractos no encajan, revisa que sean de la misma cuenta y que no falten días':'');
+ const nota=cambio&&!choque?`. Se reemplazó lo que había quedado mal leído de ${nombreMes(per)}`:!choque?'':`. Ya había un extracto de ${nombreMes(per)}, así que se agregaron ${nuevos.length} nuevos`+(rep?` y se omitieron ${rep} que ya estaban`:'')+(raro?'. Ojo, los saldos de los dos extractos no encajan, revisa que sean de la misma cuenta y que no falten días':'');
  return{nuevos,nota,repetido:choque&&!nuevos.length};
 }
 $('files').onchange=async e=>{
@@ -572,8 +579,10 @@ $('files').onchange=async e=>{
    else{const csv=/\.csv$/i.test(file.name);const wb=XLSX.read(csv?new TextDecoder().decode(buf):buf,{type:csv?'string':'array',cellDates:!csv,raw:csv});n=deFilas(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),banco)}
    const cuantos={};n.forEach(m=>{const k=m.fecha.slice(0,7);cuantos[k]=(cuantos[k]||0)+1});
    const per=n.per||Object.keys(cuantos).sort((a,b)=>cuantos[b]-cuantos[a])[0];
+   const nc=(n.aviso||'').split('no cuadra')[1],varias=new Set(n.map(m=>m.banco)).size>1;
+   if(nc!=null)n.forEach(m=>{if(!varias||nc.includes(m.banco))m.mal=true});
    const u=unir(n,per);
-   if(u.repetido){msg.push(file.name+': no se agregó, sus movimientos de '+nombreMes(per)+' ya estaban cargados');continue}
+   if(u.repetido){msg.push(file.name+': no se agregó, sus movimientos de '+nombreMes(per)+' ya estaban cargados'+(nc!=null?' y sigue sin cuadrar':'')+'. Si quedó mal, elige el mes en Movimientos, pulsa Borrar y súbelo otra vez');continue}
    movs.push(...u.nuevos.map(m=>({...m,per,mon:m.mon||(US?'USD':'COP')})));
    msg.push(file.name+': '+(n.length?(n.total??n.length)+' movimientos'+(n.aviso||'')+u.nota:'no encontré movimientos, prueba con el Excel o CSV del banco'));
   }catch(err){msg.push(file.name+': '+(err.name==='PasswordException'?'revisa la clave del PDF':(/^es un/.test(err.message)?'':'no se pudo leer, ')+err.message))}
@@ -734,6 +743,9 @@ function movimientos(){
  }
  const fin={};if(!filtra)lista.forEach(([m])=>{if(m.saldo!=null)fin[m.banco+'|'+per(m)]=m});
  res+=Object.values(fin).map(m=>`<p>Saldo final ${esc(m.banco)}, ${nombreMes(per(m))}, <b>${plata(m.saldo,mon(m))}</b></p>`).join('');
+ const malos=[...new Set(movs.filter(m=>m.mal&&(!sel||per(m)===sel)).map(m=>m.banco+', '+nombreMes(per(m))))];
+ if(malos.length)res=`<p class="ojo"><b>No cuadra con el extracto.</b> ${esc(malos.join('. '))}. Vuelve a subirlo o revisa los valores.</p>`+res;
+ $('bMes').hidden=!sel;$('bMes').textContent='Borrar '+(sel?nombreMes(sel):'')+(F.b?' de '+F.b:'');$('bMes').dataset.ok='';
  $('res').innerHTML=res;
  $('mov').innerHTML='<tr><th>Fecha</th><th>Novedad</th><th class="n">Retiros</th><th class="n">Depósitos</th><th class="n">Saldo</th><th>Observaciones</th><th>Banco</th><th></th></tr>'+lista.map(([m,i])=>{const v=plata(Math.abs(m.valor),mon(m));return`<tr><td>${dia(m.fecha)}</td><td>${esc(m.desc)}</td><td class="n">${m.valor<0?v:''}</td><td class="n">${m.valor>0?v:''}</td><td class="n">${plata(bal.get(m).v,mon(m))}${bal.get(m).ac?' *':''}</td><td><input data-o="${i}" aria-label="Observaciones" value="${esc(obs(m))}" style="width:12em"></td><td>${esc(m.banco)}</td><td><button data-s="${i}">Cambiar columna</button></td></tr>`}).join('')+(filtra&&!lista.length?'<tr><td colspan="8">No hay movimientos con esos filtros.</td></tr>':'');
 }
@@ -760,6 +772,7 @@ $('ver').onchange=pinta;
 $('periodo').onchange=pinta;
 for(const k of['mes','fTipo','fCat','fBan'])$(k).onchange=movimientos;
 for(const k of['bus','fMin','fMax'])$(k).oninput=movimientos;
+$('bMes').onclick=()=>{const b=$('bMes'),k=$('mes').value,c=$('fBan').value;if(!k)return;if(!b.dataset.ok){b.dataset.ok='1';b.textContent='Toca otra vez para borrar';return}movs=movs.filter(m=>perDe(m)!==k||(c&&m.banco!==c));$('mes').value='';pinta()};
 $('fLimpia').onclick=()=>{for(const k of['bus','mes','fTipo','fCat','fBan','fMin','fMax'])$(k).value='';movimientos()};
 for(const k of['cmA','cmB'])$(k).onchange=()=>{cfg.cmp=1;comparar()};
 $('dolar').oninput=e=>{cfg.dolar=+e.target.value||0;patrimonio()};

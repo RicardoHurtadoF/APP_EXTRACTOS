@@ -16,7 +16,9 @@ Acepta PDF, Excel, CSV y fotos (JPG, PNG, WEBP). La lectura de PDF se ha probado
 ## Cargar extractos
 En **Inicio** elige el banco, escribe la clave si el PDF tiene una y selecciona los archivos. Puedes marcar varios a la vez con Ctrl (Cmd en Mac), siempre que sean del mismo banco. El año se toma del extracto.
 
-Puedes subir dos extractos de un mismo mes, por ejemplo uno del 1 al 12 y otro hasta el 30. La app los une, agrega solo los movimientos que faltan y avisa si los saldos no encajan. Si todos ya estaban, no agrega nada. Para volver a empezar pulsa **Borrar movimientos** dos veces.
+Puedes subir dos extractos de un mismo mes, por ejemplo uno del 1 al 12 y otro hasta el 30. La app los une, agrega solo los movimientos que faltan y avisa si los saldos no encajan. Si todos ya estaban, no agrega nada. Si un extracto quedó mal leído, vuelve a subirlo y la app reemplaza lo anterior. También puedes borrar un solo mes en **Movimientos**, eligiendo el mes y pulsando **Borrar**. Si además eliges una cuenta, borra solo esa cuenta en ese mes.
+
+Para volver a empezar pulsa **Borrar movimientos** dos veces.
 
 ### Nu
 Solo lee la cuenta de ahorros, no la tarjeta de crédito. Al cargar el extracto, la app compara los movimientos con el resumen del banco y avisa si no cuadran. El saldo incluye la plata de las cajitas, pero no la de los CDT.
