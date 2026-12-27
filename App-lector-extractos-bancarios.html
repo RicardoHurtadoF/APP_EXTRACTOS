@@ -177,6 +177,7 @@ details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 
 <div class="r"><button id="borrar">Borrar movimientos</button></div>
 <div id="estado" role="status"></div>
 <div class="r"><button id="excel2">Descargar Excel</button></div>
+<div id="esp"></div>
 </section>
 
 <section>
@@ -605,8 +606,14 @@ function tabla(){
  const suma=a=>a.reduce((s,m)=>s-m.valor,0);
  return[[$('fila').selectedOptions[0].text,...meses,'Total'],...filas.map(f=>{const x=g.filter(m=>m[key]===f);return[f,...meses.map(k=>suma(x.filter(m=>m.fecha.startsWith(k)))),suma(x)]}),['Total',...meses.map(k=>suma(g.filter(m=>m.fecha.startsWith(k)))),suma(g)]];
 }
+function espacio(n,ok){
+ const max=5*1024*1024,p=n/max*100,t=n<1024*1024?Math.max(1,Math.round(n/1024))+' KB':(n/1024/1024).toFixed(1).replace('.',',')+' MB';
+ $('esp').innerHTML=!ok?'<p class="ojo"><b>No se pudo guardar.</b> El navegador no tiene espacio o no permite guardar datos. Descarga el Excel antes de cerrar, porque lo último que hiciste se puede perder.</p>'
+  :movs.length?`<p style="color:var(--soft);font-size:.9rem">Espacio usado, ${t} de unos 5 MB (${p<1?'menos del 1':Math.round(p)}%), con ${movs.length.toLocaleString('es-CO')} movimientos.${p>80?' <b>Se está llenando.</b> Descarga el Excel y borra los meses más viejos.':''}</p>`:'';
+}
 function pinta(){
- try{localStorage.setItem('casa',JSON.stringify({movs,reglas,cfg}))}catch(e){}
+ const datos=JSON.stringify({movs,reglas,cfg});let guardo=true;try{localStorage.setItem('casa',datos)}catch(e){guardo=false}
+ espacio(datos.length,guardo);
  extra();
  comparar();
  patrimonio();

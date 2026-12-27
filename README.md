@@ -132,4 +132,4 @@ Por eso no entiende preguntas libres como "¿gasté más que el mes pasado?".
 | localStorage del navegador | Guardar movimientos y reglas en tu computador |
 
 ## Privacidad
-Los datos quedan guardados en el navegador de cada persona y no se sincronizan. No subas extractos ni capturas a este repositorio.
+Los datos quedan guardados en el navegador de cada persona y no se sincronizan. No se guardan los PDF, solo los movimientos. En **Inicio** se ve cuánto espacio ocupan, de unos 5 MB disponibles. No subas extractos ni capturas a este repositorio.
