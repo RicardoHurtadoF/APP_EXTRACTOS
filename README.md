@@ -61,6 +61,8 @@ Escribe una pregunta con la categoría, la propiedad o una palabra del movimient
 - `10% de luz y mortgage en diciembre`
 - `cuándo pagó cada inquilino en 2026`
 
+Debajo hay un botón por cada concepto que aparece en tus extractos, como Arriendo, Préstamo o HOA. Al tocarlo sale el total y la lista de pagos.
+
 Para los arriendos sale una tabla con la fecha y el valor que pagó cada persona en cada mes. La app reconoce los depósitos que dicen RENT o arriendo. Si un depósito no lo dice, escribe en Observaciones algo como `Arriendo Juan` y queda en la columna de Juan.
 
 ### Tabla dinámica

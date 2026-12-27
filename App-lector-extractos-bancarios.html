@@ -151,6 +151,7 @@ nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-si
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dona{width:180px;height:180px;border-radius:50%;margin:12px auto;-webkit-mask:radial-gradient(transparent 55%,#000 56%);mask:radial-gradient(transparent 55%,#000 56%)}
 details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 0}summary{cursor:pointer;font-weight:600}details p{margin:10px 0}
+.chip{background:var(--tint);border-color:var(--tint);color:var(--ink);padding:7px 14px;font-size:.9rem}
 .ojo{background:var(--tint);border-left:4px solid var(--gasto);border-radius:8px;padding:10px 14px}
 .ley{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .ley i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px}
@@ -197,6 +198,7 @@ details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 
 <h2>Preguntar</h2>
 <div class="r"><input id="q" placeholder="Ej. cuándo pagó cada inquilino en 2026" style="flex:1"><button id="ask">Consultar</button></div>
 <p>También puedes escribir el nombre de una persona, "10% de luz y mortgage" o "cuánto gasté en mercado en septiembre".</p>
+<div class="r" id="chips"></div>
 <div id="resp"></div>
 </section>
 
@@ -601,11 +603,12 @@ function pinta(){
  extra();
  comparar();
  patrimonio();
+ conceptos();
  $('reglas').innerHTML=reglas.map((r,i)=>`<div class="r">“${esc(r.k)}” es ${esc(r.c)}${r.p?', '+esc(r.p):''} <button data-r="${i}">Quitar</button></div>`).join('');
  $('piv').innerHTML=movs.length?tabla().map((r,i)=>'<tr>'+r.map((c,j)=>`<t${i?'d':'h'} class="${j?'n':''}">${typeof c==='number'?plata(c):esc(c)}</t${i?'d':'h'}>`).join('')+'</tr>').join(''):'<tr><td>Sube un extracto para ver la tabla.</td></tr>';
  movimientos();
 }
-document.onclick=e=>{const d=e.target.dataset;if(d.r){reglas.splice(d.r,1);pinta()}if(d.s){movs[d.s].valor*=-1;pinta()}};
+document.onclick=e=>{const d=e.target.dataset;if(d.q){$('q').value=d.q;$('ask').onclick()}if(d.r){reglas.splice(d.r,1);pinta()}if(d.s){movs[d.s].valor*=-1;pinta()}};
 $('add').onclick=()=>{const k=$('rk').value.trim(),c=$('rc').value.trim();if(!k||!c)return;reglas.push({k,c,p:$('rp').value.trim()});$('rk').value='';pinta()};
 $('fila').onchange=pinta;
 let seguro=false;
@@ -615,7 +618,7 @@ const SIN={arriendo:['arriendo','arriendos','arrendatario','arrendatarios','inqu
 const palabra=(t,w)=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])').test(t);
 const VACIAS='cuando cada uno una pagaron paga pagan quien quienes fecha fechas dia dias recibi recibio recibimos recibido entro llego deposito depositos ingreso ingresos mitad ha han hizo hicieron por favor cuanto cuanta gaste pague llevo mis gasto gastos gastado gastaron pago pagos pagado total por ciento porcentaje de del la el los las en y se es eso mes ano fue que con para propiedad casa apto dime cual ahorro'.split(' ');
 // quién hizo el depósito, según la observación escrita a mano o el nombre que trae el banco
-const quien=m=>{const t=m.obs?m.obs.replace(/^(pago )?(de )?(arriendo|renta)( recibido)?( de)?\s*/i,''):m.desc.split(/\/| REF\b/i)[0].replace(/^(AC-|ZELLE|FROM|PAYMENT|DEPOSIT|ACH|P2P|WIRE|IN)\b[ -]*/gi,'').replace(/[^\p{L}' .-]/gu,' ');return t.replace(/\s+/g,' ').trim().toLowerCase().replace(/(^|\s)\p{L}/gu,x=>x.toUpperCase())||'Sin nombre'};
+const quien=m=>{const t=m.obs?m.obs.replace(/^(pago )?(de )?(arriendo|renta)( recibido)?( de)?\s*/i,''):m.desc.split(/\/| REF\b/i)[0].replace(/[ -]*P2P\s*$/i,'').replace(/^(AC-|ZELLE|FROM|PAYMENT|DEPOSIT|ACH|P2P|WIRE|IN)\b[ -]*/gi,'').replace(/[^\p{L}' .-]/gu,' ');return t.replace(/\s+/g,' ').trim().toLowerCase().replace(/(^|\s)\p{L}/gu,x=>x.toUpperCase())||'Sin nombre'};
 function porPersona(x,c){
  const q=[...new Set(x.map(quien))].sort(),ms=[...new Set(x.map(m=>m.fecha.slice(0,7)))].sort();
  const celda=(k,p)=>x.filter(m=>quien(m)===p&&m.fecha.startsWith(k)).map(m=>`${dia(m.fecha)}<br><b>${plata(m.valor,c)}</b>`).join('<br>')||'No aparece';
@@ -632,7 +635,7 @@ $('ask').onclick=()=>{
  let r=prop?q.replace(norm(prop),' '):q;
  const temas=[];
  const toma=(n,ws)=>{if(ws.some(w=>palabra(r,w))){temas.push([n,m=>norm(m.cat)===norm(n)||ws.some(w=>palabra(norm(m.desc+(m.valor>0?' '+obs(m):'')),w)),true]);ws.forEach(w=>r=r.replace(w,' '))}};
- [...new Set([...reglas.map(x=>x.c),...AUTO.map(a=>a[1])])].filter(c=>c!=='Traslado').forEach(c=>toma(c,SIN[norm(c)]||[norm(c)]));
+ [...new Set([...reglas.map(x=>x.c),...AUTO.map(a=>a[1]),'Sin categoría'])].filter(c=>c!=='Traslado').forEach(c=>toma(c,SIN[norm(c)]||[norm(c)]));
  Object.entries(SIN).forEach(([n,ws])=>{if(!temas.some(t=>norm(t[0])===n))toma(n,ws)});
  (r.match(/[a-z]{3,}/g)||[]).filter(w=>!VACIAS.includes(w)&&!MES.includes(w)).forEach(w=>toma(w,[w]));
  if(!temas.length)temas.push(['todos los gastos',m=>m.cat!=='Traslado']);
@@ -649,7 +652,7 @@ $('ask').onclick=()=>{
    const x=base.filter(m=>m.valor<0&&f(m));if(!x.length)continue;
    x.forEach(m=>usados.add(m));
    const t=x.reduce((s,m)=>s-m.valor,0);
-   h+=`<p>${esc(n)}, <b>${plata(t,c)}</b> en ${x.length} ${x.length===1?'pago':'pagos'}${pct?`. El ${pct}% es <b>${plata(t*pct/100,c)}</b>`:''}</p>`+(cuando?listaMov(x,c):'');
+   h+=`<p>${esc(n)}, <b>${plata(t,c)}</b> en ${x.length} ${x.length===1?'pago':'pagos'}${pct?`. El ${pct}% es <b>${plata(t*pct/100,c)}</b>`:''}</p>`+`<details${cuando?' open':''}><summary>Ver ${x.length===1?'el pago':'los '+x.length+' pagos'}</summary>${listaMov(x,c)}</details>`;
   }
   if(temas.length>1&&usados.size){const t=[...usados].reduce((s,m)=>s-m.valor,0);h+=`<p>Total junto, <b>${plata(t,c)}</b>${pct?`. El ${pct}% es <b>${plata(t*pct/100,c)}</b>`:''}</p>`}
  }
@@ -716,6 +719,12 @@ function linea(puntos,mo){
  const W=640,H=190,vs=puntos.map(p=>p[1]),hi=Math.max(0,...vs),lo=Math.min(0,...vs),r=hi-lo||1,tm=puntos.map(p=>+p[0].slice(0,4)*12+ +p[0].slice(5)),x=i=>20+(tm[i]-tm[0])/(tm[tm.length-1]-tm[0])*(W-40),y=n=>28+(hi-n)/r*(H-62);
  const u=puntos.length-1,corto=k=>MES[+k.slice(5)-1].slice(0,3)+' '+k.slice(2,4),ver=new Set();let lim=x(u)+1e3;for(let i=u;i>=0;i--)if(lim-x(i)>=70&&(i===0||x(i)-x(0)>=70)){ver.add(i);lim=x(i)}
  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Patrimonio por mes, de ${plata(vs[0],mo)} a ${plata(vs[u],mo)}" style="width:100%;height:auto"><line x1="20" x2="${W-20}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-width="1"/><polyline points="${puntos.map((p,i)=>x(i)+','+y(p[1])).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>${puntos.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[1])}" r="5" fill="var(--acc)"><title>${nombreMes(p[0])}, ${plata(p[1],mo)}</title></circle>${!ver.has(i)?'':`<text x="${x(i)}" y="${H-6}" text-anchor="${i?i===u?'end':'middle':'start'}" font-size="13" fill="var(--soft)">${corto(p[0])}</text>`}`).join('')}<text x="${x(u)}" y="${Math.max(16,y(vs[u])-11)}" text-anchor="end" font-size="14" font-weight="600" fill="var(--ink)">${plata(vs[u],mo)}</text></svg>`;
+}
+function conceptos(){
+ const t={},v=movs.map(clas);v.forEach(m=>{if(m.valor<0&&!m.reem&&m.cat!=='Traslado')t[m.cat]=(t[m.cat]||0)+1});
+ const arr=v.some(m=>m.valor>0&&(norm(m.cat)==='arriendo'||/\b(rent|arriendo|renta)\b/.test(norm(m.desc+' '+obs(m)))));
+ const xs=Object.keys(t).filter(c=>norm(c)!=='arriendo').sort((a,b)=>(a==='Sin categoría')-(b==='Sin categoría')||t[b]-t[a]);if(arr||t.Arriendo)xs.unshift('Arriendo');
+ $('chips').innerHTML=xs.map(c=>`<button class="chip" data-q="${esc(c)}">${esc(c)}</button>`).join('');
 }
 function patrimonio(){
  const bal=saldos(),ctas={},sin=new Set();
