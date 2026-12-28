@@ -47,7 +47,7 @@ Lee la tarjeta de crédito igual que la de Davivienda. Cada compra cuenta como g
 El menú está abajo.
 
 ### Inicio
-Muestra el **balance total**, que es lo que entró menos lo que salió. En **Periodo** eliges todo, un año o un mes. En **Ver cuentas en** eliges pesos o dólares, ya que nunca se mezclan. Las barras comparan ingresos y gastos de cada mes, y el círculo reparte los gastos por categoría.
+Muestra el **balance total**, que es lo que entró menos lo que salió. En **Periodo** eliges todo, un año o un mes. En **Banco** eliges todos, un banco completo o una sola cuenta, y todo el resumen cambia con esa selección. Con todos, una tabla muestra cuánto entró y salió en cada banco. En **Ver cuentas en** eliges pesos o dólares, ya que nunca se mezclan. Las barras comparan ingresos y gastos de cada mes, y el círculo reparte los gastos por categoría.
 
 **Comparar meses** muestra cuánto cambió el gasto de cada categoría entre dos meses. Si a uno de los meses le falta el extracto de alguna cuenta, la app avisa, ya que la comparación no sería justa. Usa la moneda elegida en Ver cuentas en.
 

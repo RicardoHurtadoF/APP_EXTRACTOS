@@ -201,7 +201,7 @@ details .chip{background:var(--card);border-color:var(--line)}
 <section>
 <h2>Ahorro y gastos del mes</h2>
 <div class="r">Ver cuentas en <select id="ver"><option value="COP">pesos (Colombia)</option><option value="USD">dólares (EE. UU.)</option></select></div>
-<div class="r">Periodo <select id="periodo"></select></div>
+<div class="r"><label for="bIni">Banco</label><select id="bIni"></select><label for="periodo">Periodo</label><select id="periodo"></select></div>
 <div id="graf"></div>
 <p>Para que los traslados entre cuentas propias no cuenten como gasto ni ingreso, crea una regla con la categoría Traslado.</p>
 </section>
@@ -714,8 +714,23 @@ $('q').onkeydown=e=>{if(e.key==='Enter')$('ask').onclick()};
 const mon=m=>m.mon||'USD';
 const vista=(c=$('ver').value)=>movs.map(clas).filter(m=>mon(m)===c);
 const id=m=>[m.fecha,m.desc,m.valor,m.banco].join('|');
-function meses(c){
- const x=vista(c).filter(m=>m.cat!=='Traslado');
+const grupo=m=>/^Navy/.test(m.banco)?'Navy Federal':m.banco.split(' ')[0];
+// B vacío es todo, @Banco son todas sus cuentas y lo demás es una cuenta
+const delBanco=B=>m=>!B||(B[0]==='@'?grupo(m)===B.slice(1):m.banco===B);
+function listaBancos(){
+ const v=$('bIni').value,g={};movs.forEach(m=>(g[grupo(m)]??=new Set()).add(m.banco));
+ const xs=Object.keys(g).sort().flatMap(k=>{const c=[...g[k]].sort();return c.length>1?[['@'+k,k+', todas las cuentas'],...c.map(x=>[x,x])]:[[c[0],c[0]]]});
+ $('bIni').innerHTML='<option value="">Todos los bancos</option>'+xs.map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('');
+ $('bIni').value=xs.some(x=>x[0]===v)?v:'';
+}
+function porBanco(B,P){
+ if(B&&B[0]!=='@')return'';
+ const k=B?m=>m.banco:grupo,x=vista().filter(delBanco(B)).filter(m=>m.cat!=='Traslado'&&m.fecha.startsWith(P)),ks=[...new Set(x.map(k))].sort();
+ if(ks.length<2)return'';
+ return`<h2 style="margin-top:16px">Por ${B?'cuenta':'banco'}</h2><div class="s"><table><tr><th>${B?'Cuenta':'Banco'}</th><th class="n">Entró</th><th class="n">Salió</th><th class="n">Balance</th></tr>${ks.map(b=>{const y=x.filter(m=>k(m)===b),e=y.reduce((s,m)=>s+Math.max(m.valor,0),0),g=y.reduce((s,m)=>s-Math.min(m.valor,0),0);return`<tr><td>${esc(b)}</td><td class="n">${plata(e)}</td><td class="n">${plata(g)}</td><td class="n"><b>${plata(e-g)}</b></td></tr>`}).join('')}</table></div>`;
+}
+function meses(c,B){
+ const x=vista(c).filter(delBanco(B)).filter(m=>m.cat!=='Traslado');
  return[...new Set(x.map(m=>m.fecha.slice(0,7)))].sort().map(k=>{const a=x.filter(m=>m.fecha.startsWith(k)),i=a.reduce((s,m)=>s+Math.max(m.valor,0),0),g=a.reduce((s,m)=>s-Math.min(m.valor,0),0);return[k,i,g,i-g]});
 }
 const barra=(t,v,max,color)=>`<div style="display:flex;gap:8px;font-size:.85rem;align-items:center"><span style="width:8em;flex:none">${esc(t)}</span><span style="flex:1"><span style="display:block;height:10px;border-radius:9px;width:${max?v/max*100:0}%;background:${color}"></span></span><span>${plata(v)}</span></div>`;
@@ -834,14 +849,16 @@ function movimientos(){
 }
 function extra(){
  if(movs.length&&!vista().length){$('ver').value=mon(movs[0]);return pinta()}
- const todos=meses($('ver').value),ks=todos.map(x=>x[0]),anios=[...new Set(ks.map(k=>k.slice(0,4)))];
+ listaBancos();
+ if($('bIni').value&&!vista().some(delBanco($('bIni').value)))$('bIni').value='';
+ const B=$('bIni').value,todos=meses($('ver').value,B),ks=todos.map(x=>x[0]),anios=[...new Set(ks.map(k=>k.slice(0,4)))];
  const P=[...ks,...anios].includes($('periodo').value)?$('periodo').value:'';
  $('periodo').innerHTML='<option value="">Todo</option>'+[...anios].reverse().map(a=>`<option value="${a}">Año ${a}</option>`).join('')+[...ks].reverse().map(k=>`<option value="${k}">${nombreMes(k)}</option>`).join('');
  $('periodo').value=P;
  const ms=todos.filter(x=>x[0].startsWith(P)),max=Math.max(0,...ms.flatMap(x=>[x[1],x[2]]));
- const cats={};vista().filter(m=>m.valor<0&&m.cat!=='Traslado'&&m.fecha.startsWith(P)).forEach(m=>cats[m.cat]=(cats[m.cat]||0)-m.valor);
+ const cats={};vista().filter(delBanco(B)).filter(m=>m.valor<0&&m.cat!=='Traslado'&&m.fecha.startsWith(P)).forEach(m=>cats[m.cat]=(cats[m.cat]||0)-m.valor);
  const mc=Math.max(0,...Object.values(cats));
- const E=ms.reduce((t,x)=>t+x[1],0),S=ms.reduce((t,x)=>t+x[2],0);$('graf').innerHTML=ms.length?`<div class="hero">Balance total, ${!P?'todo el periodo':P.length===4?'año '+P:nombreMes(P)}<b>${plata(E-S)}</b>Entraron ${plata(E)} y salieron ${plata(S)}</div>`+ms.map(([k,i,g,a])=>`<p><b>${k}</b>, ahorro ${plata(a)}</p>`+barra('Ingresos',i,max,'var(--acc)')+barra('Gastos',g,max,'var(--gasto)')).join('')+'<h2 style="margin-top:16px">Gastos por categoría</h2>'+dona(cats):'<p>No hay movimientos en esta moneda.</p>';
+ const E=ms.reduce((t,x)=>t+x[1],0),S=ms.reduce((t,x)=>t+x[2],0);$('graf').innerHTML=ms.length?`<div class="hero">Balance total, ${B?esc(B.replace('@',''))+', ':''}${!P?'todo el periodo':P.length===4?'año '+P:nombreMes(P)}<b>${plata(E-S)}</b>Entraron ${plata(E)} y salieron ${plata(S)}</div>`+porBanco(B,P)+ms.map(([k,i,g,a])=>`<p><b>${k}</b>, ahorro ${plata(a)}</p>`+barra('Ingresos',i,max,'var(--acc)')+barra('Gastos',g,max,'var(--gasto)')).join('')+'<h2 style="margin-top:16px">Gastos por categoría</h2>'+dona(cats):B?'<p>En este banco solo hay traslados o no hay movimientos.</p>':'<p>No hay movimientos en esta moneda.</p>';
  const dep=movs.filter(m=>mon(m)==='USD'&&m.valor>0&&['Envíos desde Colombia','Depósitos'].includes(clas(m).cat));
  $('env').innerHTML=dep.map(m=>{
   const k=id(m),v=cfg.pares[k]||'';
@@ -853,6 +870,7 @@ function extra(){
 document.onchange=e=>{const t=e.target;if(t.dataset.c){movs[t.dataset.c].catm=t.value;pinta();if($('resp').innerHTML)$('ask').onclick()}if(t.dataset.o){movs[t.dataset.o].obs=t.value.trim()||undefined;pinta()}if(t.dataset.k){cfg.pares[t.dataset.k]=t.value;pinta()}};
 $('ver').onchange=pinta;
 $('periodo').onchange=pinta;
+$('bIni').onchange=()=>{const m=movs.find(delBanco($('bIni').value));if($('bIni').value&&m&&!vista().some(delBanco($('bIni').value)))$('ver').value=mon(m);pinta()};
 for(const k of['mes','fTipo','fBan'])$(k).onchange=movimientos;
 $('fCatL').onchange=e=>{e.stopPropagation();e.target.checked?catSel.add(e.target.value):catSel.delete(e.target.value);movimientos()};
 $('fCat').ontoggle=()=>{const d=$('fCat').lastElementChild;d.style.left='0';const r=d.getBoundingClientRect(),x=r.right-innerWidth+16;if($('fCat').open&&x>0)d.style.left=-Math.min(x,r.left-8)+'px'};
