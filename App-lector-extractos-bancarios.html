@@ -139,7 +139,7 @@ td,th{border-bottom:1px solid var(--line);padding:9px;text-align:left;white-spac
 .hero{background:var(--tint);border-radius:20px;padding:18px;margin:8px 0 18px}
 .hero b{display:block;font-size:2.3rem;font-weight:800;line-height:1.2}
 #resp p{background:var(--tint);border-radius:14px;padding:10px 14px}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;background:var(--card);border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+nav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;background:var(--card);border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
 nav button{background:none;border:0;color:var(--soft);padding:9px 14px}
 nav button[aria-current=page]{background:var(--tint);color:var(--ink)}
 header{background:linear-gradient(135deg,#1b2a8a,#3451d1 55%,#0e9fa8);color:#fff;border-radius:0 0 32px 32px;margin:-16px -16px 0;padding:24px 24px 56px}
@@ -153,6 +153,23 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 details{background:var(--tint);border-radius:16px;padding:12px 16px;margin:10px 0}summary{cursor:pointer;font-weight:600}details p{margin:10px 0}
 .chip{background:var(--tint);border-color:var(--tint);color:var(--ink);padding:7px 14px;font-size:.9rem}
 details .chip{background:var(--card);border-color:var(--line)}
+.n{white-space:nowrap}
+@media(min-width:900px){
+ body.ancho main{max-width:1680px;padding-left:24px;padding-right:24px}
+ body.ancho header{margin:-16px -24px 0}
+ #movs{max-height:75vh}
+ #mov th{position:sticky;top:0;background:var(--card);z-index:2}
+ #mov td,#mov th{padding:7px 6px}
+ #mov td:nth-child(2){white-space:normal;min-width:150px;overflow-wrap:anywhere}
+ #mov td:nth-child(8){white-space:normal;min-width:84px;font-size:.85rem}
+ #mov td:nth-child(6){min-width:140px}
+ #mov td:nth-child(7){min-width:172px}
+ #mov input,#mov select{width:100%!important;font-size:.88rem;padding:7px 8px}
+ #mov button{white-space:normal;width:72px;font-size:.75rem;line-height:1.2;padding:5px 6px;border-radius:10px;background:var(--tint);border-color:var(--tint);color:var(--ink)}
+ #res{display:flex;flex-wrap:wrap;gap:6px 32px;margin:12px 0}
+ #res p{margin:0}
+}
+@media(min-width:1200px){#movs{overflow:visible;max-height:none}}
 .multi{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:0;margin:0}
 .multi summary{padding:10px 14px;font-weight:400}
 .multi>div{position:absolute;z-index:5;top:calc(100% + 4px);left:0;width:min(300px,78vw);max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 12px 30px rgba(20,30,90,.2)}
@@ -235,7 +252,7 @@ details .chip{background:var(--card);border-color:var(--line)}
 <div class="r"><select id="mes" aria-label="Mes"></select><select id="fTipo" aria-label="Tipo"><option value="">Retiros y depósitos</option><option value="r">Solo retiros</option><option value="d">Solo depósitos</option></select><details id="fCat" class="multi"><summary>Todas las categorías</summary><div><button type="button" id="fCatNada">Quitar selección</button><div id="fCatL"></div></div></details><select id="fBan" aria-label="Cuenta"></select></div>
 <div class="r"><input id="fMin" type="number" min="0" placeholder="Valor desde" aria-label="Valor desde" style="width:9em"><input id="fMax" type="number" min="0" placeholder="Valor hasta" aria-label="Valor hasta" style="width:9em"><button id="fLimpia">Quitar filtros</button><button id="fExcel">Descargar esto en Excel</button><button id="bMes" hidden>Borrar este mes</button></div>
 <div id="res"></div>
-<div class="s"><table id="mov"></table></div>
+<div class="s" id="movs"><table id="mov"></table></div>
 </section>
 
 <section>
@@ -793,7 +810,9 @@ function movimientos(){
  const sel=ps.includes($('mes').value)?$('mes').value:'';
  $('mes').innerHTML='<option value="">Todos los meses</option>'+ps.map(k=>`<option value="${k}">${nombreMes(k)}</option>`).join('');
  $('mes').value=sel;
- listaCats([...new Set(movs.map(m=>clas(m).cat))].sort((a,b)=>a.localeCompare(b)));opciones('fBan','Todas las cuentas',[...new Set(movs.map(m=>m.banco))].sort());
+ opciones('fBan','Todas las cuentas',[...new Set(movs.map(m=>m.banco))].sort());
+ // solo las categorías de la cuenta elegida
+ listaCats([...new Set(movs.filter(m=>!$('fBan').value||m.banco===$('fBan').value).map(m=>clas(m).cat))].sort((a,b)=>a.localeCompare(b)));
  const pal=norm($('bus').value).split(/\s+/).filter(Boolean),F={t:$('fTipo').value,c:catSel.size,b:$('fBan').value,mi:+$('fMin').value||0,ma:+$('fMax').value||Infinity},filtra=pal.length||F.t||F.c||F.b||F.mi||F.ma<Infinity;
  const pasa=m=>{const a=Math.abs(m.valor);if(F.t&&(F.t==='r'?m.valor>=0:m.valor<=0)||F.b&&m.banco!==F.b||a<F.mi||a>F.ma)return false;const c=clas(m);if(F.c&&!catSel.has(c.cat))return false;const t=norm([m.desc,obs(m),c.cat,c.prop,m.banco,dia(m.fecha),plata(a,mon(m)),a].join(' '));return pal.every(p=>t.includes(p))};
  const lista=movs.map((m,i)=>[m,i]).filter(([m])=>(!sel||per(m)===sel)&&(!filtra||pasa(m))).sort((a,b)=>a[0].fecha.localeCompare(b[0].fecha));
@@ -895,7 +914,7 @@ $('excel2').onclick=()=>$('excel').onclick();
 pinta();
 const TABS=['Inicio','Preguntar','Movimientos','Más'],DE=[0,0,0,0,1,1,2,3,3];
 const secs=[...document.querySelectorAll('section')];
-const ir=t=>{secs.forEach((x,i)=>x.hidden=DE[i]!==t);[...document.querySelector('nav').children].forEach((b,i)=>i===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0)};
+const ir=t=>{document.body.classList.toggle('ancho',t===2);secs.forEach((x,i)=>x.hidden=DE[i]!==t);[...document.querySelector('nav').children].forEach((b,i)=>i===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0)};
 TABS.forEach((n,i)=>{const b=document.createElement('button');b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${['M3 11l9-8 9 8M5 10v10h14V10','M4 5h16v11H9l-5 4z','M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01','M5 12h.01M12 12h.01M19 12h.01'][i]}"/></svg>${n}`;b.onclick=()=>ir(i);document.querySelector('nav').append(b)});
 ir(0);
 </script>
